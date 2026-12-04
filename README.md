@@ -220,3 +220,20 @@ On `emulator-5554` against `dorak-7290d`, the Android test passed: removing a
 waiter preserved order and the occupant; an old Leave after rejoin was rejected;
 and two concurrent Leaves of one entry produced one success and one rejection.
 `flutter analyze` found no issues and all 31 local tests passed.
+
+## QUEUE-04 wait estimation
+
+`estimateWaitSeconds` is the Phase 2 pure calculation for a machine snapshot.
+A free machine or its current occupant has zero wait. For a waiting member,
+wait is `(1 + members ahead) × turnDurationSeconds`; a prospective member is
+behind every current waiter. The estimate deliberately ignores elapsed turn
+time and should be recalculated for each new repository snapshot. UI-01 will
+connect it to live dashboard and detail presentation. The existing Phase 1
+mock screen estimate remains in use until then.
+
+### QUEUE-04 verification — 2026-12-05
+
+`flutter analyze` found no issues and all 38 local tests passed. Tests cover
+free, occupied, queued and prospective states, changed turn duration, queue
+updates, and the specified 300-second turn with two ahead yielding 900 seconds.
+This ticket uses no Firebase calls or configuration.
