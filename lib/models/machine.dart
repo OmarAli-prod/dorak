@@ -42,6 +42,20 @@ final class Machine {
   final List<QueueEntry> waiting;
   final DateTime updatedAt;
 
+  /// Returns a validated machine with the same catalog fields and new queue state.
+  Machine withQueue({
+    required MachineOccupant? occupant,
+    required List<QueueEntry> waiting,
+  }) => Machine(
+    id: id,
+    name: name,
+    muscleGroup: muscleGroup,
+    turnDurationSeconds: turnDurationSeconds,
+    occupant: occupant,
+    waiting: waiting,
+    updatedAt: updatedAt,
+  );
+
   MachineStatus get status => occupant == null
       ? MachineStatus.free
       : waiting.isEmpty

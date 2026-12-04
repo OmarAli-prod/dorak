@@ -4,7 +4,12 @@ import '../models/machine.dart';
 /// this more than once when a transaction conflicts with another client.
 typedef MachineTransition = Machine Function(Machine current);
 
-enum QueueRepositoryFailure { invalidInput, machineNotFound, unavailable }
+enum QueueRepositoryFailure {
+  invalidInput,
+  machineNotFound,
+  alreadyJoined,
+  unavailable,
+}
 
 final class QueueRepositoryException implements Exception {
   const QueueRepositoryException(this.failure, [this.cause]);

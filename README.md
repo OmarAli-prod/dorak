@@ -160,3 +160,35 @@ On Android emulator `emulator-5554`, the DATA-02 integration test passed against
 the combined result and server `updatedAt`, and a missing machine was rejected.
 `flutter analyze` found no issues and all 21 local tests passed. The test
 account's current rule was sufficient; no Firebase Console change was needed.
+
+## QUEUE-01 Join
+
+`JoinQueue` uses the DATA-02 transaction repository. A valid member joining a
+free machine becomes its occupant with a stable turn ID. A valid member joining
+an occupied machine is appended to the waiting list with a stable entry ID.
+Joining twice on the same machine returns `alreadyJoined` without changing the
+queue. The identity must include a valid saved display name. Command IDs and
+timestamps are generated before the Firestore transaction callback, which may
+run again when another client writes the same document. Join does not add UI or
+Phase 3 authentication.
+
+Run the remote Android test with the dedicated account and the published
+DATA-01 machine rule:
+
+```bash
+flutter test integration_test/queue_join_test.dart -d emulator-5554 \
+  --dart-define-from-file=core01-smoke.local.json
+```
+
+The test creates a unique `QUEUE01-*` machine document and leaves it in the
+shared Firebase project because the development rule denies deletes. An
+authorized project owner may remove those test documents in the Firebase
+console later. No new Firebase rule is needed for this ticket.
+
+### QUEUE-01 verification — 2026-12-05
+
+On `emulator-5554` against `dorak-7290d`, the Android test passed: free Join
+assigned the occupant; two concurrent different members were both preserved;
+occupant and waiter duplicates left the queue unchanged; and simultaneous
+joins by one member produced exactly one entry and one `alreadyJoined` result.
+`flutter analyze` found no issues and all 26 local tests passed.
