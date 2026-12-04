@@ -1,0 +1,12 @@
+// Review and merge into the deployed rules; replace the UID before publishing.
+// This only grants the dedicated development test account access to machines.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /machines/{machineId} {
+      allow read, create, update: if request.auth != null
+        && request.auth.uid == 'REPLACE_WITH_TEST_USER_UID';
+      allow delete: if false;
+    }
+  }
+}

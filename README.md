@@ -96,3 +96,34 @@ dart format --output=none --set-exit-if-changed .
 flutter analyze
 flutter test
 ```
+
+## DATA-01 machine repository
+
+`FirestoreMachineRepository` reads and watches `machines` documents. Empty
+collections return an empty list; a missing document returns `null`; Firestore
+read and permission failures remain errors for a future Provider to display.
+`seedMissingMachines()` creates ten free catalog machines with transactions and
+preserves any existing documents and queue state. It is deliberately not called
+on normal app startup, since only an authorized development account should seed.
+
+For another Firebase project, review and merge
+`firestore.data01.rules.example` into the existing rules, using a dedicated
+test user's UID. Keep existing rules when merging. Then run:
+
+```bash
+flutter test integration_test/machine_repository_test.dart -d emulator-5554 \
+  --dart-define-from-file=core01-smoke.local.json
+```
+
+The test creates missing `DRK-01` through `DRK-10` documents in the shared
+Firebase project and leaves them there. Verify in the Firebase console that at
+least five documents exist, each with `occupant: null`, `waiting: []`, and a
+server `updatedAt` timestamp. Existing machine documents are retained. The
+Phase 1 screens still use mock data until STATE-01 and UI-01 connect Provider.
+
+### DATA-01 verification — 2026-12-04
+
+The Android integration test passed on `emulator-5554` against `dorak-7290d`
+after the dedicated test account was granted machine access. It verified seed,
+server reads, missing-document reads, and collection/document streams.
+`flutter analyze` found no issues and all 17 local tests passed.
