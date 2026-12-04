@@ -69,6 +69,26 @@ needed.
   local tests. The live rule text has not been independently audited; this test
   verifies the smoke collection's observed behavior only.
 
+## CORE-03 temporary member identity
+
+`MemberIdentityService` saves a generated member ID and an optional validated
+display name in Android app storage. It is a development identity, not login
+or authorization. The profile screen still shows Phase 1 mock values; UI-03
+will connect the form and profile to this service.
+
+Run the Android storage test with
+`flutter test integration_test/member_identity_persistence_test.dart -d emulator-5554`.
+For a process restart and fresh-install check, run
+`flutter run -t tool/core03_identity_probe.dart -d emulator-5554`, note the ID
+shown on screen, force-stop and relaunch Dorak, and check that it is unchanged.
+Then uninstall and reinstall Dorak on the emulator and check that the new ID
+differs. Uninstalling clears Dorak's local data. Restore the normal app with
+`flutter run -t lib/main.dart -d emulator-5554`.
+
+On 2026-12-04, the Android storage test passed on `emulator-5554` (Android 17,
+API 37). The probe showed the same ID after force-stop and relaunch, and a
+different ID after uninstall and reinstall.
+
 Local checks:
 
 ```bash
