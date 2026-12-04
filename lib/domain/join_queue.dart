@@ -1,10 +1,9 @@
-import 'dart:math';
-
 import '../models/machine.dart';
 import '../models/member_identity.dart';
 import '../models/queue_entry.dart';
 import '../repositories/queue_repository.dart';
 import '../services/member_identity_service.dart';
+import 'queue_command_id.dart';
 
 /// The only Join state transition. Firestore may evaluate it again on conflict.
 Machine joinMachine(
@@ -50,7 +49,7 @@ final class JoinQueue {
     this._repository, {
     String Function()? createId,
     DateTime Function()? clock,
-  }) : _createId = createId ?? _newId,
+  }) : _createId = createId ?? generateQueueCommandId,
        _clock = clock ?? DateTime.now;
 
   final QueueRepository _repository;
@@ -84,10 +83,4 @@ final class JoinQueue {
       ),
     );
   }
-}
-
-String _newId() {
-  final random = Random.secure();
-  final bytes = List<int>.generate(16, (_) => random.nextInt(256));
-  return bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
 }

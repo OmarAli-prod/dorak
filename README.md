@@ -221,6 +221,32 @@ waiter preserved order and the occupant; an old Leave after rejoin was rejected;
 and two concurrent Leaves of one entry produced one success and one rejection.
 `flutter analyze` found no issues and all 31 local tests passed.
 
+## QUEUE-03 Done
+
+`DoneQueue` completes a turn only when both member ID and turn ID match the
+current occupant. It immediately promotes the first waiter with a new turn ID,
+or frees the machine when nobody is waiting. The new ID and time are fixed
+before the retried Firestore transaction callback. Repeated and stale Done
+commands are rejected without changing a later turn.
+
+Run the Android test with the existing dedicated account and `machines` rule:
+
+```bash
+flutter test integration_test/queue_done_test.dart -d emulator-5554 \
+  --dart-define-from-file=core01-smoke.local.json
+```
+
+The test leaves one unique `QUEUE03-*` document in the development Firebase
+project because the test rule denies deletes. An authorized project owner may
+remove it later in the Firebase console. No new Firebase rule is needed.
+
+### QUEUE-03 verification — 2026-12-05
+
+On `emulator-5554` against `dorak-7290d`, the Android test passed: concurrent
+Done calls promoted one waiter, later turns followed FIFO order, an old Done
+could not complete a new turn of the same member, and the last Done freed the
+machine. `flutter analyze` found no issues and all 37 local tests passed.
+
 ## QUEUE-04 wait estimation
 
 `estimateWaitSeconds` is the Phase 2 pure calculation for a machine snapshot.
@@ -237,3 +263,6 @@ mock screen estimate remains in use until then.
 free, occupied, queued and prospective states, changed turn duration, queue
 updates, and the specified 300-second turn with two ahead yielding 900 seconds.
 This ticket uses no Firebase calls or configuration.
+
+After merging the QUEUE-03 branch into QUEUE-04, `flutter analyze` found no
+issues and all 44 local tests passed on the combined tree.
