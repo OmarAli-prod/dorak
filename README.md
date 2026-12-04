@@ -127,3 +127,36 @@ The Android integration test passed on `emulator-5554` against `dorak-7290d`
 after the dedicated test account was granted machine access. It verified seed,
 server reads, missing-document reads, and collection/document streams.
 `flutter analyze` found no issues and all 17 local tests passed.
+
+## DATA-02 transactional machine updates
+
+`FirestoreQueueRepository.updateMachine` runs a synchronous, side-effect-free
+machine transition in a Firestore transaction. Firestore may rerun the callback
+on conflict. Callers must generate IDs and capture command values before calling
+it; they must not navigate, notify listeners, or mutate external state inside
+it. The repository rejects missing machines and cross-document changes, and
+writes `updatedAt` using a server timestamp. Join, Leave, and Done transitions
+belong to their own queue tickets.
+
+The Android integration test uses the dedicated test account and the same
+`machines` rule as DATA-01:
+
+```bash
+flutter test integration_test/queue_repository_test.dart -d emulator-5554 \
+  --dart-define-from-file=core01-smoke.local.json
+```
+
+It creates a uniquely named `DATA02-*` test machine in the shared Firebase
+project, checks two simultaneous transactional updates against a server read,
+and leaves that document in place because the development rule denies deletes.
+These test documents can be removed later by an authorized project owner in the
+Firebase console. No additional Firebase rule is needed if DATA-01's rule is
+still published.
+
+### DATA-02 verification — 2026-12-04
+
+On Android emulator `emulator-5554`, the DATA-02 integration test passed against
+`dorak-7290d`: two concurrent transactions both persisted, a server read saw
+the combined result and server `updatedAt`, and a missing machine was rejected.
+`flutter analyze` found no issues and all 21 local tests passed. The test
+account's current rule was sufficient; no Firebase Console change was needed.

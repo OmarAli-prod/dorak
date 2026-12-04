@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../data/machine_seeds.dart';
 import '../models/machine.dart';
 import 'machine_repository.dart';
+import 'firestore_machine_codec.dart';
 
 /// Isolates Firestore's document API for repository tests and later adapters.
 abstract interface class MachineDocumentStore {
@@ -60,33 +61,29 @@ final class FirestoreMachineDocumentStore implements MachineDocumentStore {
   CollectionReference<Map<String, dynamic>> get _machines =>
       _firestore.collection('machines');
 
-  Machine _decode(DocumentSnapshot<Map<String, dynamic>> document) =>
-      Machine.fromMap(
-        document.id,
-        document.data()!,
-        decodeTimestamp: (value) {
-          if (value is Timestamp) return value.toDate();
-          throw const FormatException('Expected Firestore Timestamp');
-        },
-      );
-
   @override
   Stream<List<Machine>> watchAll() => _machines.snapshots().map(
-    (snapshot) => [for (final document in snapshot.docs) _decode(document)],
+    (snapshot) => [
+      for (final document in snapshot.docs) decodeFirestoreMachine(document),
+    ],
   );
 
   @override
   Stream<Machine?> watchOne(String id) => _machines
       .doc(id)
       .snapshots()
-      .map((document) => document.exists ? _decode(document) : null);
+      .map(
+        (document) => document.exists ? decodeFirestoreMachine(document) : null,
+      );
 
   @override
   Future<List<Machine>> getAll() async {
     final snapshot = await _machines.get(
       const GetOptions(source: Source.server),
     );
-    return [for (final document in snapshot.docs) _decode(document)];
+    return [
+      for (final document in snapshot.docs) decodeFirestoreMachine(document),
+    ];
   }
 
   @override
@@ -94,7 +91,7 @@ final class FirestoreMachineDocumentStore implements MachineDocumentStore {
     final document = await _machines
         .doc(id)
         .get(const GetOptions(source: Source.server));
-    return document.exists ? _decode(document) : null;
+    return document.exists ? decodeFirestoreMachine(document) : null;
   }
 
   @override
