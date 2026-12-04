@@ -10,6 +10,8 @@ enum QueueRepositoryFailure {
   alreadyJoined,
   notWaiting,
   staleEntry,
+  notOccupant,
+  staleTurn,
   unavailable,
 }
 
