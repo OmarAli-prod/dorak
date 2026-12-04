@@ -13,8 +13,8 @@ import '../theme.dart';
 import 'dashboard_screen.dart';
 import 'format_wait.dart';
 
-void openMachine(BuildContext context, String machineId) {
-  Navigator.of(context).push(
+Future<void> openMachine(BuildContext context, String machineId) {
+  return Navigator.of(context).push<void>(
     MaterialPageRoute(
       builder: (_) => MachineDetailScreen(machineId: machineId),
     ),

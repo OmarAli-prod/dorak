@@ -1,8 +1,9 @@
 # Dorak
 
 Flutter Android prototype. The dashboard and machine detail screens use live
-repository streams through Provider. The scanner and profile still await their
-Phase 2 tickets.
+repository streams through Provider. The scan tab uses the camera and resolves
+machine QR codes through the same repository. The profile awaits its Phase 2
+ticket.
 
 ## Firebase setup for our two-person team
 
@@ -317,9 +318,15 @@ The probe is development-only; it does not add a user login flow or roles.
 The current rules grant `machines` access only to the dedicated test account,
 so normal `lib/main.dart` startup without that account shows a read error. A
 reviewed access arrangement is still needed before using the normal app as a
-standalone live client. Do not make Firestore publicly writable. The scanner
-still validates against Phase 1 codes until QR-01, and the profile remains mock
-until UI-03.
+standalone live client. Do not make Firestore publicly writable. The profile
+remains mock until UI-03.
+
+For QR-01 manual verification, use a physical Android device with the same
+development account and grant camera access. Display an externally generated
+QR code containing `dorak:machine:DRK-01` (or another existing machine ID) and
+confirm the matching detail page opens once. Also scan a malformed payload and
+an unknown machine ID, then deny camera access and confirm the app shows an
+error while manual code entry still works. The app does not generate QR codes.
 
 ### UI-01/UI-02 verification — 2026-12-05
 

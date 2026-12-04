@@ -7,6 +7,7 @@ import '../repositories/machine_repository.dart';
 import '../repositories/queue_repository.dart';
 import '../services/member_identity_service.dart';
 import 'member_provider.dart';
+import 'qr_provider.dart';
 import 'machine_list_provider.dart';
 
 /// Provides repositories and the dashboard subscription to future live screens.
@@ -28,6 +29,9 @@ class AppProviders extends StatelessWidget {
       ChangeNotifierProvider<MemberProvider>(
         create: (context) =>
             MemberProvider(context.read<MemberIdentityService>()),
+      ),
+      ChangeNotifierProvider<QrProvider>(
+        create: (context) => QrProvider(context.read<MachineRepository>()),
       ),
       ChangeNotifierProvider<MachineListProvider>(
         create: (context) =>
