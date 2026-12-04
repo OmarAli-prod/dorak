@@ -24,19 +24,39 @@ native Android instructions is not used by this Flutter setup.
    [FlutterFire CLI](https://firebase.google.com/docs/flutter/setup) is the
    recommended way to generate platform options for additional platforms.
 
-CORE-01's remote smoke test creates one document in `_core01_smoke`, reads it
-from the server, then deletes it. Run it only against a controlled development
-project where your Firestore rules permit those operations:
+## CORE-01 remote Firestore smoke test
+
+This test uses a dedicated Firebase Authentication account only inside
+`integration_test/`. It does not add app login or roles. Set it up once:
+
+1. In the Firebase console, open **Security > Authentication > Sign-in method**.
+   Enable **Email/Password**. In **Users**, add one dedicated test user with a
+   strong password and copy its **UID**. Do not use a personal account.
+2. In **Databases & Storage > Firestore > Rules**, if the database still has
+   only its default deny-all rule, replace it with
+   `firestore.core01-smoke.rules.example`, substituting that test user's UID
+   for `REPLACE_WITH_TEST_USER_UID`, then click **Publish**. This permits that
+   one account to use only `_core01_smoke`; all other paths remain denied. If
+   you already have additional rules, review and merge this rule instead of
+   replacing them. Do not publish a rule that allows unauthenticated writes.
+3. Copy `core01-smoke.example.json` to `core01-smoke.local.json` and enter the
+   test user's email and password. The local file is ignored by Git. Never put
+   its password in a commit, issue, or chat message.
+
+The smoke test creates one document in `_core01_smoke`, reads it from the
+server, then deletes it and signs out:
 
 ```bash
-flutter test integration_test/firebase_smoke_test.dart
+flutter test integration_test/firebase_smoke_test.dart -d emulator-5554 \
+  --dart-define-from-file=core01-smoke.local.json
 ```
 
-The test needs a running Android emulator or device and a network connection.
-Record the project ID, device, result and date as ticket evidence. Do not deploy
-publicly writable Firestore rules. The temporary member identity planned for
-Phase 2 is not authentication or a security boundary; agree on a controlled
-test access method before enabling client writes to a real project.
+Use the actual device ID from `flutter devices` if it differs. The test needs
+an Android device or emulator and network access. Record the project ID,
+device, result and date as ticket evidence. The rule does not grant access to
+the future `machines` collection; later data tickets need their own reviewed
+rules. Remove the test account and its rule when this smoke test is no longer
+needed.
 
 Local checks:
 

@@ -32,6 +32,7 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+core01-smoke.local.json
 
 # Symbolication related
 app.*.symbols
