@@ -192,3 +192,31 @@ assigned the occupant; two concurrent different members were both preserved;
 occupant and waiter duplicates left the queue unchanged; and simultaneous
 joins by one member produced exactly one entry and one `alreadyJoined` result.
 `flutter analyze` found no issues and all 26 local tests passed.
+
+## QUEUE-02 Leave
+
+`LeaveQueue` removes a waiting entry only when both its member ID and entry ID
+match the current machine document. It preserves the occupant and the order of
+remaining waiters. An occupant or absent member receives `notWaiting`; an old
+or wrong entry ID receives `staleEntry`. The DATA-02 transaction prevents a
+replayed or concurrent Leave from removing a later entry.
+
+Run the Android test with the same dedicated account and published `machines`
+rule used for DATA-01:
+
+```bash
+flutter test integration_test/queue_leave_test.dart -d emulator-5554 \
+  --dart-define-from-file=core01-smoke.local.json
+```
+
+The test leaves a uniquely named `QUEUE02-*` document in the development
+Firebase project because the test rule denies deletes. An authorized project
+owner may remove it later in the Firebase console. No new Firebase rule is
+needed for QUEUE-02.
+
+### QUEUE-02 verification — 2026-12-05
+
+On `emulator-5554` against `dorak-7290d`, the Android test passed: removing a
+waiter preserved order and the occupant; an old Leave after rejoin was rejected;
+and two concurrent Leaves of one entry produced one success and one rejection.
+`flutter analyze` found no issues and all 31 local tests passed.
