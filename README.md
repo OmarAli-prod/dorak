@@ -266,3 +266,30 @@ This ticket uses no Firebase calls or configuration.
 
 After merging the QUEUE-03 branch into QUEUE-04, `flutter analyze` found no
 issues and all 44 local tests passed on the combined tree.
+
+## STATE-01 Provider state
+
+`AppProviders` registers the machine and queue repositories and a lazy
+`MachineListProvider` at app root. The list provider exposes loading, ready,
+empty and error states from the repository stream. UI-02 can create a
+`MachineDetailProvider` for a machine ID using the provided repositories. It
+exposes the same read states plus pending, success and failure feedback for
+Join, Leave and Done. Commands use the existing domain services and wait for
+the Firestore stream to deliver authoritative queue state. Both providers
+cancel subscriptions on retry, machine change or disposal; detail commands
+ignore completion feedback after a machine change.
+
+Provider 6.1.5+1 is now a direct dependency. The current Phase 1 screens still
+render mock data until UI-01 and UI-02 connect them. The normal app has no
+Firebase sign-in; the current development `machines` rule only allows the
+dedicated test account. A later live-screen test must run with an authorized
+development account or another reviewed access arrangement. Do not publish
+unauthenticated write rules for that purpose.
+
+### STATE-01 verification — 2026-12-05
+
+`flutter analyze` found no issues and all 49 local tests passed. Provider tests
+cover stream updates, empty/error/retry states, listener notifications,
+subscription cancellation, repeated-command guards, typed failures, and stale
+command completion after changing machines. No Firebase Console change was
+needed to verify this ticket.

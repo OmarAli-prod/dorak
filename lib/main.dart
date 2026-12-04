@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'services/firebase_bootstrap.dart';
+import 'providers/app_providers.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/scan_screen.dart';
@@ -12,7 +13,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     await FirebaseBootstrap.initialize();
-    runApp(const DorakApp());
+    runApp(const AppProviders(child: DorakApp()));
   } on Object catch (error) {
     runApp(
       MaterialApp(
