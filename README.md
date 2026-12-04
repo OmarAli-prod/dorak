@@ -2,8 +2,8 @@
 
 Flutter Android prototype. The dashboard and machine detail screens use live
 repository streams through Provider. The scan tab uses the camera and resolves
-machine QR codes through the same repository. The profile awaits its Phase 2
-ticket.
+machine QR codes through the same repository. The profile uses the local
+temporary member identity and name form.
 
 ## Firebase setup for our two-person team
 
@@ -74,8 +74,7 @@ needed.
 
 `MemberIdentityService` saves a generated member ID and an optional validated
 display name in Android app storage. It is a development identity, not login
-or authorization. The profile screen still shows Phase 1 mock values; UI-03
-will connect the form and profile to this service.
+or authorization. The profile form edits this identity through `MemberProvider`.
 
 Run the Android storage test with
 `flutter test integration_test/member_identity_persistence_test.dart -d emulator-5554`.
@@ -318,8 +317,7 @@ The probe is development-only; it does not add a user login flow or roles.
 The current rules grant `machines` access only to the dedicated test account,
 so normal `lib/main.dart` startup without that account shows a read error. A
 reviewed access arrangement is still needed before using the normal app as a
-standalone live client. Do not make Firestore publicly writable. The profile
-remains mock until UI-03.
+standalone live client. Do not make Firestore publicly writable.
 
 For QR-01 manual verification, use a physical Android device with the same
 development account and grant camera access. Display an externally generated
@@ -327,6 +325,11 @@ QR code containing `dorak:machine:DRK-01` (or another existing machine ID) and
 confirm the matching detail page opens once. Also scan a malformed payload and
 an unknown machine ID, then deny camera access and confirm the app shows an
 error while manual code entry still works. The app does not generate QR codes.
+
+For UI-03, open Profile, enter a blank name and a name over 40 characters to
+check inline validation, then save a valid name with surrounding spaces. The
+trimmed name should appear on the profile and remain after an app restart.
+Profile data uses local app storage and needs no Firebase Console change.
 
 ### UI-01/UI-02 verification — 2026-12-05
 

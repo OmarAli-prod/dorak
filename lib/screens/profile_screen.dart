@@ -1,16 +1,96 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../data/mock_data.dart';
+import '../providers/member_provider.dart';
+import '../services/member_identity_service.dart';
 import '../theme.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
   @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  bool _initialized = false;
+  String? _lastLoadedName;
+  bool _saving = false;
+  String? _feedback;
+  bool _failed = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final member = context.watch<MemberProvider>();
+    if (member.status == MemberStatus.ready) {
+      final savedName = member.identity?.displayName ?? '';
+      if (!_initialized || _name.text == _lastLoadedName) {
+        _name.text = savedName;
+      }
+      _lastLoadedName = savedName;
+      _initialized = true;
+    }
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  String? _validateName(String? value) {
+    try {
+      MemberIdentityService.validateDisplayName(value ?? '');
+      return null;
+    } on FormatException {
+      return 'Enter a name with 1–40 characters after trimming.';
+    }
+  }
+
+  Future<void> _save() async {
+    if (_saving || !_formKey.currentState!.validate()) return;
+    final member = context.read<MemberProvider>();
+    setState(() {
+      _saving = true;
+      _feedback = null;
+    });
+    try {
+      await member.saveDisplayName(_name.text);
+      if (!mounted) return;
+      if (member.status != MemberStatus.ready || member.identity == null) {
+        setState(() {
+          _failed = true;
+          _feedback = 'Could not load the saved name. Try again.';
+        });
+        return;
+      }
+      _name.text = member.identity!.displayName ?? '';
+      setState(() {
+        _failed = false;
+        _feedback = 'Display name saved.';
+      });
+    } on FormatException {
+      if (mounted) _formKey.currentState?.validate();
+    } on Object {
+      if (mounted) {
+        setState(() {
+          _failed = true;
+          _feedback = 'Could not save your name. Try again.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final totalMin = workoutHistory.fold(0, (s, w) => s + w.minutes);
-    final muted = TextStyle(color: t.colorScheme.onSurfaceVariant);
+    final theme = Theme.of(context);
+    final member = context.watch<MemberProvider>();
+    final identity = member.identity;
 
     return SafeArea(
       child: Center(
@@ -19,97 +99,74 @@ class ProfileScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              Row(
-                children: [
-                  const CircleAvatar(
-                    radius: 36,
-                    backgroundColor: brandGreen,
-                    foregroundColor: brandBlack,
-                    child: Text('OA',
-                        style: TextStyle(
-                            fontSize: 24, fontWeight: FontWeight.w800)),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
+              Text('Your profile', style: theme.textTheme.headlineMedium),
+              const SizedBox(height: 4),
+              Text(
+                'Your name and member ID are stored on this device.',
+                style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 20),
+              if (member.status == MemberStatus.loading)
+                const Center(child: CircularProgressIndicator())
+              else if (member.status == MemberStatus.error && identity == null)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(profileName, style: t.textTheme.titleLarge),
+                        const Text('Could not load your profile.'),
+                        const SizedBox(height: 8),
+                        OutlinedButton(
+                          onPressed: member.load,
+                          child: const Text('Retry profile'),
+                        ),
                       ],
                     ),
                   ),
+                )
+              else ...[
+                Card(
+                  child: ListTile(
+                    leading: const Icon(
+                      Icons.person_outline,
+                      color: brandGreen,
+                    ),
+                    title: Text(identity?.displayName ?? 'No display name yet'),
+                    subtitle: Text('Member ID: ${identity?.memberId ?? ''}'),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Form(
+                  key: _formKey,
+                  child: TextFormField(
+                    controller: _name,
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.done,
+                    enabled: !_saving,
+                    decoration: const InputDecoration(
+                      labelText: 'Display name',
+                      hintText: 'Name shown in the queue',
+                      helperText: '1–40 characters after trimming',
+                    ),
+                    validator: _validateName,
+                    onFieldSubmitted: (_) => _save(),
+                  ),
+                ),
+                if (_feedback != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    _feedback!,
+                    style: TextStyle(
+                      color: _failed ? theme.colorScheme.error : brandGreen,
+                    ),
+                  ),
                 ],
-              ),
-              const SizedBox(height: 20),
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.qr_code_2, size: 36),
-                  title: const Text('Membership ID'),
-                  subtitle: const Text(profileMemberId),
-                  trailing: Text('Kiosk check-in', style: muted),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: _saving ? null : _save,
+                  child: Text(_saving ? 'Saving…' : 'Save display name'),
                 ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  _Stat(value: '${workoutHistory.length}', label: 'Sessions'),
-                  const SizedBox(width: 10),
-                  _Stat(value: '${totalMin ~/ 60}h ${totalMin % 60}m', label: 'Trained'),
-                  const SizedBox(width: 10),
-                  const _Stat(value: 'Bench', label: 'Top machine'),
-                ],
-              ),
-              const SizedBox(height: 24),
-              Text('Workout history', style: t.textTheme.titleLarge),
-              const SizedBox(height: 4),
-              for (final w in workoutHistory)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.event_available),
-                  title: Text(w.title),
-                  subtitle: Text('${w.date} · ${w.machinesUsed} machines'),
-                  trailing: Text('${w.minutes} min',
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                ),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.logout),
-                label: const Text('Sign out'),
-                onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Signed out.')),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({required this.value, required this.label});
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    return Expanded(
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              FittedBox(
-                child: Text(value,
-                    style: const TextStyle(
-                        fontSize: 20, fontWeight: FontWeight.w800, color: brandGreen)),
-              ),
-              Text(label,
-                  style: t.textTheme.bodySmall
-                      ?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              ],
             ],
           ),
         ),
