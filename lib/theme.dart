@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'data/mock_data.dart';
+import 'models/machine.dart';
 
 const brandGreen = Color(0xFF7CB701);
 const brandGray = Color(0xFF98999B);

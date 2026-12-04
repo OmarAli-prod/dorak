@@ -24,7 +24,7 @@ class _ScanScreenState extends State<ScanScreen> {
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-    openMachine(context, machineById(_code.text)!);
+    openMachine(context, machineById(_code.text)!.id);
     _code.clear();
   }
 

@@ -1,8 +1,8 @@
 # Dorak
 
-Flutter Android prototype. The current screens still use Phase 1 mock machine
-data. CORE-01 prepares Firebase initialization; later tickets connect the
-screens through repositories and Provider.
+Flutter Android prototype. The dashboard and machine detail screens use live
+repository streams through Provider. The scanner and profile still await their
+Phase 2 tickets.
 
 ## Firebase setup for our two-person team
 
@@ -119,7 +119,7 @@ The test creates missing `DRK-01` through `DRK-10` documents in the shared
 Firebase project and leaves them there. Verify in the Firebase console that at
 least five documents exist, each with `occupant: null`, `waiting: []`, and a
 server `updatedAt` timestamp. Existing machine documents are retained. The
-Phase 1 screens still use mock data until STATE-01 and UI-01 connect Provider.
+dashboard and machine detail screens now consume live Provider state.
 
 ### DATA-01 verification — 2026-12-04
 
@@ -253,9 +253,8 @@ machine. `flutter analyze` found no issues and all 37 local tests passed.
 A free machine or its current occupant has zero wait. For a waiting member,
 wait is `(1 + members ahead) × turnDurationSeconds`; a prospective member is
 behind every current waiter. The estimate deliberately ignores elapsed turn
-time and should be recalculated for each new repository snapshot. UI-01 will
-connect it to live dashboard and detail presentation. The existing Phase 1
-mock screen estimate remains in use until then.
+time and should be recalculated for each new repository snapshot. UI-01 and
+UI-02 now use it in the live dashboard and detail screens.
 
 ### QUEUE-04 verification — 2026-12-05
 
@@ -279,12 +278,10 @@ the Firestore stream to deliver authoritative queue state. Both providers
 cancel subscriptions on retry, machine change or disposal; detail commands
 ignore completion feedback after a machine change.
 
-Provider 6.1.5+1 is now a direct dependency. The current Phase 1 screens still
-render mock data until UI-01 and UI-02 connect them. The normal app has no
-Firebase sign-in; the current development `machines` rule only allows the
-dedicated test account. A later live-screen test must run with an authorized
-development account or another reviewed access arrangement. Do not publish
-unauthenticated write rules for that purpose.
+Provider 6.1.5+1 is now a direct dependency. The normal app has no Firebase
+sign-in; the current development `machines` rule only allows the dedicated
+test account. Live-screen verification runs with that account. Do not publish
+unauthenticated write rules to make normal startup work.
 
 ### STATE-01 verification — 2026-12-05
 
@@ -293,3 +290,44 @@ cover stream updates, empty/error/retry states, listener notifications,
 subscription cancellation, repeated-command guards, typed failures, and stale
 command completion after changing machines. No Firebase Console change was
 needed to verify this ticket.
+
+## UI-01 and UI-02 live screens
+
+The dashboard now renders repository machines through `MachineListProvider`.
+It shows loading, empty, error and retry states, live status counts, queue
+counts and Phase 2 wait estimates. Muscle-group and favourite filters operate
+only on the current list snapshot. Tapping a machine opens a detail screen that
+subscribes by ID through `MachineDetailProvider`; missing documents and read
+errors have retry and back actions. The detail shows the occupant, ordered
+waiters, own queue position and appropriate Join, Leave or Done button. Pending
+commands disable repeated taps, failures show feedback, and the Firestore stream
+updates the screen after a successful command. If the local member has no
+saved display name, Join asks for one and stores it through `MemberProvider`.
+
+For a manual Android walkthrough using the existing dedicated test account:
+
+```bash
+flutter run -t tool/ui_live_probe.dart -d emulator-5554 \
+  --dart-define-from-file=core01-smoke.local.json
+```
+
+Use a machine intended for development testing. Confirm the dashboard loads,
+filter by muscle group, open the machine, Join, then Leave or Done as appropriate.
+The probe is development-only; it does not add a user login flow or roles.
+The current rules grant `machines` access only to the dedicated test account,
+so normal `lib/main.dart` startup without that account shows a read error. A
+reviewed access arrangement is still needed before using the normal app as a
+standalone live client. Do not make Firestore publicly writable. The scanner
+still validates against Phase 1 codes until QR-01, and the profile remains mock
+until UI-03.
+
+### UI-01/UI-02 verification — 2026-12-05
+
+`flutter analyze` found no issues and all 56 local tests passed. Widget tests
+cover live dashboard states and filtering, wait/count display, detail action
+selection, pending taps, failures, missing machines, name entry and narrow
+layout. The Android integration test passed against `dorak-7290d` on
+`emulator-5554`: the signed-in dashboard stream saw a new test machine, and
+Join and Done from the detail screen persisted in Firestore. The test left a
+unique `UI0102-*` machine document because the development rule denies deletes.
+No Firebase Console change was needed for this verification.
