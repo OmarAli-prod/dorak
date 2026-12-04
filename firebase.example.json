@@ -1,6 +1,0 @@
-{
-  "FIREBASE_API_KEY": "replace-with-current-key",
-  "FIREBASE_APP_ID": "replace-with-mobilesdk-app-id",
-  "FIREBASE_MESSAGING_SENDER_ID": "replace-with-project-number",
-  "FIREBASE_PROJECT_ID": "replace-with-project-id"
-}

@@ -6,38 +6,30 @@ screens through repositories and Provider.
 
 ## Firebase setup for our two-person team
 
-1. Create **one shared development Firebase project** in the
-   [Firebase console](https://console.firebase.google.com/). Register an Android
-   app with package name `com.dorak.dorak` (the `applicationId` in
-   `android/app/build.gradle.kts`). Enable the default Cloud Firestore database.
-2. Download that Android app's `google-services.json` from Firebase project
-   settings. Copy `firebase.example.json` to `firebase.local.json` and fill in:
+The shared Firebase project is `dorak-7290d`. Its registered Android package
+name is `com.dorak.zc`, matching `applicationId` in
+`android/app/build.gradle.kts`. The Firebase app settings are in
+`lib/firebase_options.dart`. Both teammates use the same committed settings;
+no local JSON file or Dart defines are needed. Flutter passes these settings
+to Firebase at startup. The Google services Gradle plugin shown in Firebase's
+native Android instructions is not used by this Flutter setup.
 
-   | Dart define | Value in `google-services.json` |
-   |---|---|
-   | `FIREBASE_API_KEY` | `client[0].api_key[0].current_key` |
-   | `FIREBASE_APP_ID` | `client[0].client_info.mobilesdk_app_id` |
-   | `FIREBASE_MESSAGING_SENDER_ID` | `project_info.project_number` |
-   | `FIREBASE_PROJECT_ID` | `project_info.project_id` |
-
-   Use the client entry whose Android package name is `com.dorak.dorak`.
-   Share the Firebase project and config values with the other teammate using
-   your agreed channel. Each teammate keeps their own `firebase.local.json`;
-   it is ignored by Git. No `google-services.json` or Gradle plugin is needed
-   by this implementation because Flutter passes explicit `FirebaseOptions`
-   during initialization.
-3. Run `flutter pub get`, then
-   `flutter run --dart-define-from-file=firebase.local.json` on Android. If
-   configuration is missing or initialization fails, the app shows a setup
-   error rather than opening the mock dashboard.
+1. Give both teammates access to the Firebase project in the
+   [Firebase console](https://console.firebase.google.com/). Enable its default
+   Cloud Firestore database if it is not already enabled.
+2. Run `flutter pub get`, then `flutter run` on an Android device or emulator.
+   The app shows a setup error if Firebase initialization fails.
+3. If the Firebase Android app or project changes, refresh
+   `lib/firebase_options.dart` with the new registration values. Firebase's
+   [FlutterFire CLI](https://firebase.google.com/docs/flutter/setup) is the
+   recommended way to generate platform options for additional platforms.
 
 CORE-01's remote smoke test creates one document in `_core01_smoke`, reads it
 from the server, then deletes it. Run it only against a controlled development
 project where your Firestore rules permit those operations:
 
 ```bash
-flutter test integration_test/firebase_smoke_test.dart \
-  --dart-define-from-file=firebase.local.json
+flutter test integration_test/firebase_smoke_test.dart
 ```
 
 The test needs a running Android emulator or device and a network connection.
