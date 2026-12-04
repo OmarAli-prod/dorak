@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'services/firebase_bootstrap.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/scan_screen.dart';
@@ -7,7 +8,21 @@ import 'screens/settings_screen.dart';
 import 'settings.dart';
 import 'theme.dart';
 
-void main() => runApp(const DorakApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await FirebaseBootstrap.initialize();
+    runApp(const DorakApp());
+  } on Object catch (error) {
+    runApp(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(child: Text('Firebase setup failed: $error')),
+        ),
+      ),
+    );
+  }
+}
 
 class DorakApp extends StatelessWidget {
   const DorakApp({super.key});
@@ -39,9 +54,21 @@ class _HomeShellState extends State<HomeShell> {
   int _index = 0;
 
   static const _destinations = [
-    (icon: Icons.grid_view_outlined, selected: Icons.grid_view, label: 'Machines'),
-    (icon: Icons.qr_code_scanner, selected: Icons.qr_code_scanner, label: 'Scan'),
-    (icon: Icons.settings_outlined, selected: Icons.settings, label: 'Settings'),
+    (
+      icon: Icons.grid_view_outlined,
+      selected: Icons.grid_view,
+      label: 'Machines',
+    ),
+    (
+      icon: Icons.qr_code_scanner,
+      selected: Icons.qr_code_scanner,
+      label: 'Scan',
+    ),
+    (
+      icon: Icons.settings_outlined,
+      selected: Icons.settings,
+      label: 'Settings',
+    ),
     (icon: Icons.person_outline, selected: Icons.person, label: 'Profile'),
   ];
 
@@ -120,7 +147,10 @@ class _Logo extends StatelessWidget {
       child: const Text(
         'D',
         style: TextStyle(
-            fontSize: 22, fontWeight: FontWeight.w900, color: brandBlack),
+          fontSize: 22,
+          fontWeight: FontWeight.w900,
+          color: brandBlack,
+        ),
       ),
     );
   }
