@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../data/mock_data.dart';
+import '../domain/wait_estimator.dart';
+import '../models/machine.dart';
+import '../providers/machine_list_provider.dart';
+import '../providers/read_status.dart';
 import '../settings.dart';
 import '../theme.dart';
+import 'format_wait.dart';
 import 'machine_detail_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -15,99 +20,170 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   String _filter = 'All';
 
-  List<Machine> get _visible => machines.where((m) {
-        if (_filter == 'All') return true;
-        if (_filter == 'Favourites') return settings.favourites.contains(m.id);
-        return m.muscleGroup == _filter;
-      }).toList();
-
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: Listenable.merge([settings, machinesRevision]),
-      builder: (context, _) {
-        final visible = _visible;
-        return SafeArea(
-          child: CustomScrollView(
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-                sliver: SliverToBoxAdapter(child: _Header()),
-              ),
-              SliverToBoxAdapter(
-                child: SizedBox(
-                  height: 56,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 8),
-                    children: [
-                      for (final f in ['All', 'Favourites', ...muscleGroups])
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(f),
-                            selected: _filter == f,
-                            onSelected: (_) => setState(() => _filter = f),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              if (visible.isEmpty)
-                const SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(child: Text('No machines here yet.')),
-                )
-              else
+    return Consumer<MachineListProvider>(
+      builder: (context, provider, _) => ListenableBuilder(
+        listenable: settings,
+        builder: (context, _) {
+          final all = provider.machines;
+          final groups =
+              all.map((machine) => machine.muscleGroup).toSet().toList()
+                ..sort();
+          final filters = ['All', 'Favourites', ...groups];
+          final activeFilter = filters.contains(_filter) ? _filter : 'All';
+          final visible = all.where((machine) {
+            if (activeFilter == 'All') return true;
+            if (activeFilter == 'Favourites') {
+              return settings.favourites.contains(machine.id);
+            }
+            return machine.muscleGroup == activeFilter;
+          }).toList();
+          return SafeArea(
+            child: CustomScrollView(
+              slivers: [
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                  sliver: SliverGrid(
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 240,
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
-                      mainAxisExtent: 168,
-                    ),
-                    delegate: SliverChildBuilderDelegate(
-                      (context, i) => MachineCard(machine: visible[i]),
-                      childCount: visible.length,
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                  sliver: SliverToBoxAdapter(
+                    child: _Header(
+                      machines: all,
+                      showCounts:
+                          provider.status == ReadStatus.ready ||
+                          provider.status == ReadStatus.empty,
                     ),
                   ),
                 ),
-            ],
-          ),
-        );
-      },
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 56,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 8,
+                      ),
+                      children: [
+                        for (final filter in filters)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text(filter),
+                              selected: activeFilter == filter,
+                              onSelected: (_) =>
+                                  setState(() => _filter = filter),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (provider.status == ReadStatus.loading)
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (provider.status == ReadStatus.error)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: _ReadFeedback(
+                      message: 'Could not load machines.',
+                      retry: provider.retry,
+                    ),
+                  )
+                else if (provider.status == ReadStatus.empty)
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(child: Text('No machines available yet.')),
+                  )
+                else if (visible.isEmpty)
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: Text('No machines match this filter.'),
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                    sliver: SliverGrid(
+                      gridDelegate:
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 240,
+                            mainAxisSpacing: 12,
+                            crossAxisSpacing: 12,
+                            mainAxisExtent: 168,
+                          ),
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) =>
+                            MachineCard(machine: visible[index]),
+                        childCount: visible.length,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
 
+class _ReadFeedback extends StatelessWidget {
+  const _ReadFeedback({required this.message, required this.retry});
+  final String message;
+  final VoidCallback retry;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(message),
+        const SizedBox(height: 12),
+        OutlinedButton(onPressed: retry, child: const Text('Retry')),
+      ],
+    ),
+  );
+}
+
 class _Header extends StatelessWidget {
+  const _Header({required this.machines, required this.showCounts});
+  final List<Machine> machines;
+  final bool showCounts;
+
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    int count(MachineStatus s) => machines.where((m) => m.status == s).length;
+    final theme = Theme.of(context);
+    int count(MachineStatus status) =>
+        machines.where((machine) => machine.status == status).length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Dorak',
-            style: t.textTheme.headlineMedium?.copyWith(color: brandGreen)),
-        const SizedBox(height: 4),
-        Text('Know the wait before you walk over.',
-            style: t.textTheme.bodyMedium
-                ?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            for (final s in MachineStatus.values) ...[
-              Expanded(child: _CountTile(status: s, count: count(s))),
-              if (s != MachineStatus.values.last) const SizedBox(width: 10),
-            ],
-          ],
+        Text(
+          'Dorak',
+          style: theme.textTheme.headlineMedium?.copyWith(color: brandGreen),
         ),
+        const SizedBox(height: 4),
+        Text(
+          'Know the wait before you walk over.',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        if (showCounts) const SizedBox(height: 16),
+        if (showCounts)
+          Row(
+            children: [
+              for (final status in MachineStatus.values) ...[
+                Expanded(
+                  child: _CountTile(status: status, count: count(status)),
+                ),
+                if (status != MachineStatus.values.last)
+                  const SizedBox(width: 10),
+              ],
+            ],
+          ),
       ],
     );
   }
@@ -120,23 +196,28 @@ class _CountTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = statusColor(context, status);
+    final color = statusColor(context, status);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: c.withValues(alpha: 0.12),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('$count',
-              style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  fontFeatures: [FontFeature.tabularFigures()])),
-          Text(statusLabel(status),
-              style: TextStyle(color: c, fontWeight: FontWeight.w600)),
+          Text(
+            '$count',
+            style: const TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+          Text(
+            statusLabel(status),
+            style: TextStyle(color: color, fontWeight: FontWeight.w600),
+          ),
         ],
       ),
     );
@@ -149,18 +230,16 @@ class MachineCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final m = machine;
+    final theme = Theme.of(context);
+    final color = statusColor(context, machine.status);
     return Card(
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-            color: statusColor(context, m.status).withValues(alpha: 0.5),
-            width: 1.5),
+        side: BorderSide(color: color.withValues(alpha: 0.5), width: 1.5),
       ),
       child: InkWell(
-        onTap: () => openMachine(context, m),
+        onTap: () => openMachine(context, machine.id),
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -168,42 +247,52 @@ class MachineCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(m.icon, size: 28),
+                  const Icon(Icons.fitness_center, size: 28),
                   const Spacer(),
-                  StatusBadge(status: m.status),
+                  StatusBadge(status: machine.status),
                 ],
               ),
               const Spacer(),
-              Text(m.name,
-                  style: t.textTheme.titleMedium,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis),
-              Text(m.muscleGroup,
-                  style: t.textTheme.bodySmall
-                      ?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              Text(
+                machine.name,
+                style: theme.textTheme.titleMedium,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(
+                machine.muscleGroup,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
               const SizedBox(height: 10),
               Row(
                 children: [
-                  Icon(Icons.schedule,
-                      size: 16, color: t.colorScheme.onSurfaceVariant),
+                  Icon(
+                    Icons.schedule,
+                    size: 16,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                   const SizedBox(width: 4),
                   Text(
-                    m.status == MachineStatus.free
-                        ? 'No wait'
-                        : '~${m.waitMinutes} min',
+                    formatEstimatedWait(estimateWaitSeconds(machine)),
                     style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: [FontFeature.tabularFigures()]),
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
                   ),
                   const SizedBox(width: 8),
-                  if (m.queue.isNotEmpty)
+                  if (machine.waiting.isNotEmpty)
                     Expanded(
-                      child: Text('${m.queue.length} waiting',
-                          textAlign: TextAlign.end,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: t.textTheme.bodySmall?.copyWith(
-                              color: t.colorScheme.onSurfaceVariant)),
+                      child: Text(
+                        '${machine.waiting.length} waiting',
+                        textAlign: TextAlign.end,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
                     ),
                 ],
               ),
@@ -221,21 +310,26 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = statusColor(context, status);
+    final color = statusColor(context, status);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: c.withValues(alpha: 0.15),
+        color: color.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(99),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(statusIcon(status), size: 14, color: c),
+          Icon(statusIcon(status), size: 14, color: color),
           const SizedBox(width: 4),
-          Text(statusLabel(status),
-              style: TextStyle(
-                  color: c, fontSize: 12, fontWeight: FontWeight.w700)),
+          Text(
+            statusLabel(status),
+            style: TextStyle(
+              color: color,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ],
       ),
     );
