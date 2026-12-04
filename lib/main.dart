@@ -77,11 +77,11 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final body = IndexedStack(
       index: _index,
-      children: const [
-        DashboardScreen(),
-        ScanScreen(),
-        SettingsScreen(),
-        ProfileScreen(),
+      children: [
+        const DashboardScreen(),
+        _index == 1 ? const ScanScreen() : const SizedBox.shrink(),
+        const SettingsScreen(),
+        const ProfileScreen(),
       ],
     );
 
