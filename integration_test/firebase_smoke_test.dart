@@ -40,5 +40,16 @@ void main() {
         await auth.signOut();
       }
     }
+
+    await expectLater(
+      document.get(const GetOptions(source: Source.server)),
+      throwsA(
+        isA<FirebaseException>().having(
+          (error) => error.code,
+          'code',
+          'permission-denied',
+        ),
+      ),
+    );
   });
 }

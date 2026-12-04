@@ -58,6 +58,17 @@ the future `machines` collection; later data tickets need their own reviewed
 rules. Remove the test account and its rule when this smoke test is no longer
 needed.
 
+### CORE-01 verification — 2026-12-04
+
+- Android emulator `emulator-5554` (Android 17, API 37): `flutter run` built and
+  installed the app; the dashboard opened after Firebase initialization.
+- Against project `dorak-7290d`, the Android smoke test passed: the dedicated
+  account created a document, read it with `Source.server`, deleted it, signed
+  out, and received `permission-denied` on an unauthenticated server read.
+- `flutter analyze` reported no issues and `flutter test` passed all three
+  local tests. The live rule text has not been independently audited; this test
+  verifies the smoke collection's observed behavior only.
+
 Local checks:
 
 ```bash
