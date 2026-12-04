@@ -8,6 +8,8 @@ enum QueueRepositoryFailure {
   invalidInput,
   machineNotFound,
   alreadyJoined,
+  notWaiting,
+  staleEntry,
   unavailable,
 }
 
