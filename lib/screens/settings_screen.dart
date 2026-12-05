@@ -11,11 +11,15 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     Widget section(String title) => Padding(
-          padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
-          child: Text(title.toUpperCase(),
-              style: t.textTheme.labelMedium?.copyWith(
-                  color: t.colorScheme.onSurfaceVariant, letterSpacing: 1)),
-        );
+      padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
+      child: Text(
+        title.toUpperCase(),
+        style: t.textTheme.labelMedium?.copyWith(
+          color: t.colorScheme.onSurfaceVariant,
+          letterSpacing: 1,
+        ),
+      ),
+    );
 
     return ListenableBuilder(
       listenable: settings,
@@ -30,9 +34,21 @@ class SettingsScreen extends StatelessWidget {
                 section('Appearance'),
                 SegmentedButton<ThemeMode>(
                   segments: const [
-                    ButtonSegment(value: ThemeMode.system, label: Text('System'), icon: Icon(Icons.brightness_auto)),
-                    ButtonSegment(value: ThemeMode.light, label: Text('Light'), icon: Icon(Icons.light_mode)),
-                    ButtonSegment(value: ThemeMode.dark, label: Text('Dark'), icon: Icon(Icons.dark_mode)),
+                    ButtonSegment(
+                      value: ThemeMode.system,
+                      label: Text('System'),
+                      icon: Icon(Icons.brightness_auto),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.light,
+                      label: Text('Light'),
+                      icon: Icon(Icons.light_mode),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.dark,
+                      label: Text('Dark'),
+                      icon: Icon(Icons.dark_mode),
+                    ),
                   ],
                   selected: {settings.themeMode},
                   onSelectionChanged: (s) => settings.setThemeMode(s.first),
@@ -43,7 +59,9 @@ class SettingsScreen extends StatelessWidget {
                     children: [
                       SwitchListTile(
                         title: const Text('Turn alerts'),
-                        subtitle: const Text('When it is your turn on a machine'),
+                        subtitle: const Text(
+                          'When it is your turn on a machine',
+                        ),
                         value: settings.turnAlerts,
                         onChanged: settings.setTurnAlerts,
                       ),

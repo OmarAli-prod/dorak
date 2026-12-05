@@ -34,8 +34,8 @@ class Machine {
   MachineStatus get status => currentUser == null
       ? MachineStatus.free
       : queue.isEmpty
-          ? MachineStatus.busy
-          : MachineStatus.queued;
+      ? MachineStatus.busy
+      : MachineStatus.queued;
 
   int get waitMinutes => waitFor(queue.length);
 
@@ -73,7 +73,8 @@ final machines = <Machine>[
     muscleGroup: 'Chest',
     icon: Icons.fitness_center,
     turnMinutes: 6,
-    howTo: 'Lie flat, feet planted, grip just outside shoulder width. '
+    howTo:
+        'Lie flat, feet planted, grip just outside shoulder width. '
         'Lower the bar to mid-chest, then press up until arms are straight.',
     currentUser: 'Karim',
     currentRemaining: 4,
@@ -85,7 +86,8 @@ final machines = <Machine>[
     muscleGroup: 'Chest',
     icon: Icons.fitness_center,
     turnMinutes: 6,
-    howTo: 'Set the bench to 30-45 degrees. Press the bar from upper chest '
+    howTo:
+        'Set the bench to 30-45 degrees. Press the bar from upper chest '
         'to lockout, keeping shoulder blades pinned.',
   ),
   Machine(
@@ -94,7 +96,8 @@ final machines = <Machine>[
     muscleGroup: 'Back',
     icon: Icons.vertical_align_bottom,
     turnMinutes: 5,
-    howTo: 'Lock thighs under the pad. Pull the bar to your upper chest, '
+    howTo:
+        'Lock thighs under the pad. Pull the bar to your upper chest, '
         'driving elbows down, then control it back up.',
     currentUser: 'Salma',
     currentRemaining: 2,
@@ -105,7 +108,8 @@ final machines = <Machine>[
     muscleGroup: 'Back',
     icon: Icons.rowing,
     turnMinutes: 5,
-    howTo: 'Sit tall, knees soft. Pull the handle to your stomach, squeeze '
+    howTo:
+        'Sit tall, knees soft. Pull the handle to your stomach, squeeze '
         'shoulder blades together, then extend slowly.',
   ),
   Machine(
@@ -114,7 +118,8 @@ final machines = <Machine>[
     muscleGroup: 'Legs',
     icon: Icons.accessibility_new,
     turnMinutes: 8,
-    howTo: 'Bar on upper back, feet shoulder width. Sit down and back until '
+    howTo:
+        'Bar on upper back, feet shoulder width. Sit down and back until '
         'thighs are parallel, then drive up through your heels.',
     currentUser: 'Tarek',
     currentRemaining: 6,
@@ -126,7 +131,8 @@ final machines = <Machine>[
     muscleGroup: 'Legs',
     icon: Icons.airline_seat_legroom_extra,
     turnMinutes: 6,
-    howTo: 'Feet hip width on the platform. Lower until knees reach 90 '
+    howTo:
+        'Feet hip width on the platform. Lower until knees reach 90 '
         'degrees; never lock your knees at the top.',
   ),
   Machine(
@@ -135,7 +141,8 @@ final machines = <Machine>[
     muscleGroup: 'Shoulders',
     icon: Icons.sports_gymnastics,
     turnMinutes: 5,
-    howTo: 'Back flat on the pad. Press handles overhead without arching, '
+    howTo:
+        'Back flat on the pad. Press handles overhead without arching, '
         'lower to ear level.',
     currentUser: 'Laila',
     currentRemaining: 3,
@@ -147,7 +154,8 @@ final machines = <Machine>[
     muscleGroup: 'Arms',
     icon: Icons.cable,
     turnMinutes: 5,
-    howTo: 'Pick the attachment, set the pulley height, keep elbows fixed '
+    howTo:
+        'Pick the attachment, set the pulley height, keep elbows fixed '
         'for curls and pushdowns.',
     currentUser: 'Mostafa',
     currentRemaining: 1,
@@ -158,7 +166,8 @@ final machines = <Machine>[
     muscleGroup: 'Cardio',
     icon: Icons.directions_run,
     turnMinutes: 15,
-    howTo: 'Clip the safety key to your shirt. Start slow and raise speed '
+    howTo:
+        'Clip the safety key to your shirt. Start slow and raise speed '
         'gradually; use the incline instead of the handrails.',
     currentUser: 'Rana',
     currentRemaining: 9,
@@ -170,7 +179,8 @@ final machines = <Machine>[
     muscleGroup: 'Cardio',
     icon: Icons.directions_run,
     turnMinutes: 15,
-    howTo: 'Clip the safety key to your shirt. Start slow and raise speed '
+    howTo:
+        'Clip the safety key to your shirt. Start slow and raise speed '
         'gradually; use the incline instead of the handrails.',
   ),
 ];

@@ -1,5 +1,10 @@
 # Dorak
 
+QA-01 check results, scenario trace, and remaining manual evidence are in
+[`docs/QA-01-evidence.md`](docs/QA-01-evidence.md). QA-01 remains open until
+the physical QR scan, two visible-client demonstration, and failing smoke-rule
+check are resolved.
+
 Flutter Android prototype. The dashboard and machine detail screens use live
 repository streams through Provider. The scan tab uses the camera and resolves
 machine QR codes through the same repository. The profile uses the local

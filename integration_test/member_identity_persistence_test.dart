@@ -11,17 +11,34 @@ void main() {
     tester,
   ) async {
     final preferences = SharedPreferencesAsync();
-    final service = MemberIdentityService(
-      SharedPreferencesMemberIdentityStore(preferences),
-    );
-    final memberId = await service.getOrCreateMemberId();
-    await service.saveDisplayName('  Test Member  ');
+    const idKey = 'dorak.member.id.v1';
+    const nameKey = 'dorak.member.displayName.v1';
+    final previousId = await preferences.getString(idKey);
+    final previousName = await preferences.getString(nameKey);
+    try {
+      final service = MemberIdentityService(
+        SharedPreferencesMemberIdentityStore(preferences),
+      );
+      final memberId = await service.getOrCreateMemberId();
+      await service.saveDisplayName('  Test Member  ');
 
-    final reloaded = await MemberIdentityService(
-      SharedPreferencesMemberIdentityStore(SharedPreferencesAsync()),
-    ).load();
-    expect(reloaded.memberId, memberId);
-    expect(reloaded.displayName, 'Test Member');
-    debugPrint('CORE03_MEMBER_ID=$memberId');
+      final reloaded = await MemberIdentityService(
+        SharedPreferencesMemberIdentityStore(SharedPreferencesAsync()),
+      ).load();
+      expect(reloaded.memberId, memberId);
+      expect(reloaded.displayName, 'Test Member');
+      debugPrint('CORE03_MEMBER_ID=$memberId');
+    } finally {
+      if (previousId == null) {
+        await preferences.remove(idKey);
+      } else {
+        await preferences.setString(idKey, previousId);
+      }
+      if (previousName == null) {
+        await preferences.remove(nameKey);
+      } else {
+        await preferences.setString(nameKey, previousName);
+      }
+    }
   });
 }

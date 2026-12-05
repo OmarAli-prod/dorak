@@ -8,42 +8,47 @@ const brandBlack = Color(0xFF000000);
 const brandWhite = Color(0xFFFFFFFF);
 
 Color statusColor(BuildContext context, MachineStatus s) => switch (s) {
-      MachineStatus.free => brandGreen,
-      MachineStatus.busy => brandGray,
-      MachineStatus.queued => Theme.of(context).colorScheme.onSurface,
-    };
+  MachineStatus.free => brandGreen,
+  MachineStatus.busy => brandGray,
+  MachineStatus.queued => Theme.of(context).colorScheme.onSurface,
+};
 
 String statusLabel(MachineStatus s) => switch (s) {
-      MachineStatus.free => 'Free',
-      MachineStatus.busy => 'Busy',
-      MachineStatus.queued => 'Queue',
-    };
+  MachineStatus.free => 'Free',
+  MachineStatus.busy => 'Busy',
+  MachineStatus.queued => 'Queue',
+};
 
 IconData statusIcon(MachineStatus s) => switch (s) {
-      MachineStatus.free => Icons.check_circle,
-      MachineStatus.busy => Icons.timelapse,
-      MachineStatus.queued => Icons.groups,
-    };
+  MachineStatus.free => Icons.check_circle,
+  MachineStatus.busy => Icons.timelapse,
+  MachineStatus.queued => Icons.groups,
+};
 
 ThemeData buildTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
-  final scheme = ColorScheme.fromSeed(
-    seedColor: brandGreen,
-    brightness: brightness,
-  ).copyWith(
-    primary: brandGreen,
-    onPrimary: brandBlack,
-    surface: dark ? const Color(0xFF0E0F0E) : brandWhite,
-    onSurfaceVariant: dark ? const Color(0xFFB4B5B7) : const Color(0xFF5F6062),
-    outlineVariant: dark ? const Color(0xFF2A2B2A) : const Color(0xFFE3E4E5),
-    secondary: brandGreen,
-    onSecondary: brandBlack,
-    secondaryContainer: brandGreen.withValues(alpha: 0.25),
-    onSecondaryContainer: dark ? brandWhite : brandBlack,
-    tertiary: brandGray,
-    error: dark ? brandWhite : brandBlack,
-    onError: dark ? brandBlack : brandWhite,
-  );
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: brandGreen,
+        brightness: brightness,
+      ).copyWith(
+        primary: brandGreen,
+        onPrimary: brandBlack,
+        surface: dark ? const Color(0xFF0E0F0E) : brandWhite,
+        onSurfaceVariant: dark
+            ? const Color(0xFFB4B5B7)
+            : const Color(0xFF5F6062),
+        outlineVariant: dark
+            ? const Color(0xFF2A2B2A)
+            : const Color(0xFFE3E4E5),
+        secondary: brandGreen,
+        onSecondary: brandBlack,
+        secondaryContainer: brandGreen.withValues(alpha: 0.25),
+        onSecondaryContainer: dark ? brandWhite : brandBlack,
+        tertiary: brandGray,
+        error: dark ? brandWhite : brandBlack,
+        onError: dark ? brandBlack : brandWhite,
+      );
 
   return ThemeData(
     useMaterial3: true,
@@ -51,17 +56,21 @@ ThemeData buildTheme(Brightness brightness) {
     scaffoldBackgroundColor: scheme.surface,
     textTheme: Typography.material2021(platform: TargetPlatform.android)
         .englishLike
-        .apply(
-          bodyColor: scheme.onSurface,
-          displayColor: scheme.onSurface,
-        )
+        .apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface)
         .copyWith(
           headlineMedium: const TextStyle(
-              fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -0.5),
-          titleLarge:
-              const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-          titleMedium:
-              const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            fontSize: 28,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.5,
+          ),
+          titleLarge: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+          ),
+          titleMedium: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
         ),
     appBarTheme: AppBarTheme(
       backgroundColor: scheme.surface,
@@ -77,22 +86,22 @@ ThemeData buildTheme(Brightness brightness) {
       elevation: 0,
       margin: EdgeInsets.zero,
       color: Color.alphaBlend(
-          brandGreen.withValues(alpha: dark ? 0.10 : 0.08), scheme.surface),
+        brandGreen.withValues(alpha: dark ? 0.10 : 0.08),
+        scheme.surface,
+      ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size(0, 52),
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(0, 52),
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
       ),
     ),
