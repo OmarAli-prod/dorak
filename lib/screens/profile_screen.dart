@@ -2,104 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../domain/wait_estimator.dart';
 import '../main.dart' show standings;
 import '../models/machine.dart';
 import '../providers/machine_list_provider.dart';
 import '../providers/member_provider.dart';
 import '../providers/read_status.dart';
+import '../services/activity_log.dart';
 import '../services/member_identity_service.dart';
+import '../services/push_service.dart';
+import '../settings.dart';
 import '../theme.dart';
 import '../ui/glyphs.dart';
 import '../ui/kit.dart';
-import 'format_wait.dart';
 import 'machine_detail_screen.dart';
 
-/// The member's own plate: who they are in every queue, where they stand
-/// right now, and the name others see on their plate.
-class ProfileScreen extends StatefulWidget {
+/// The member's own plate: where they stand right now, what they have done
+/// this week, whether alerts will reach them, and the name on their plate.
+class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key, this.onScan});
 
   /// Opens the Scan tab from the "not in a line" state.
   final VoidCallback? onScan;
-
-  @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
-}
-
-class _ProfileScreenState extends State<ProfileScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _name = TextEditingController();
-  bool _initialized = false;
-  String? _lastLoadedName;
-  bool _saving = false;
-  String? _feedback;
-  bool _failed = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final member = context.watch<MemberProvider>();
-    if (member.status == MemberStatus.ready) {
-      final savedName = member.identity?.displayName ?? '';
-      if (!_initialized || _name.text == _lastLoadedName) {
-        _name.text = savedName;
-      }
-      _lastLoadedName = savedName;
-      _initialized = true;
-    }
-  }
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  String? _validateName(String? value) {
-    try {
-      MemberIdentityService.validateDisplayName(value ?? '');
-      return null;
-    } on FormatException {
-      return 'Enter a name with 1–40 characters after trimming.';
-    }
-  }
-
-  Future<void> _save() async {
-    if (_saving || !_formKey.currentState!.validate()) return;
-    final member = context.read<MemberProvider>();
-    setState(() {
-      _saving = true;
-      _feedback = null;
-    });
-    try {
-      await member.saveDisplayName(_name.text);
-      if (!mounted) return;
-      if (member.status != MemberStatus.ready || member.identity == null) {
-        setState(() {
-          _failed = true;
-          _feedback = 'Could not load the saved name. Try again.';
-        });
-        return;
-      }
-      _name.text = member.identity!.displayName ?? '';
-      setState(() {
-        _failed = false;
-        _feedback = 'Display name saved.';
-      });
-    } on FormatException {
-      if (mounted) _formKey.currentState?.validate();
-    } on Object {
-      if (mounted) {
-        setState(() {
-          _failed = true;
-          _feedback = 'Could not save your name. Try again.';
-        });
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -112,6 +35,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final lines = identity == null || list == null
         ? null
         : _Lines.of(list, identity.memberId);
+    Widget heading(String text) => Padding(
+      padding: const EdgeInsets.only(top: 30, bottom: 10),
+      child: Text(text, style: t.textTheme.titleMedium),
+    );
 
     return SafeArea(
       child: Center(
@@ -141,84 +68,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 )
               else ...[
-                _Hero(
-                  name: identity?.displayName,
-                  memberId: identity?.memberId ?? '',
-                  lines: lines,
-                ),
+                _Hero(name: identity?.displayName, lines: lines),
                 if (list != null && identity != null) ...[
-                  const SizedBox(height: 28),
-                  Text('Your lines', style: t.textTheme.titleMedium),
-                  const SizedBox(height: 10),
+                  heading('Your lines'),
                   _LinesView(
                     list: list,
                     lines: lines!,
                     memberId: identity.memberId,
-                    onScan: widget.onScan,
+                    onScan: onScan,
                   ),
                 ],
-                const SizedBox(height: 28),
-                Text('Name on your plate', style: t.textTheme.titleMedium),
-                const SizedBox(height: 4),
-                Text(
-                  'Others see it in every line you join.',
-                  style: t.textTheme.bodyMedium?.copyWith(
-                    color: t.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ValueListenableBuilder(
-                  valueListenable: _name,
-                  builder: (context, value, _) =>
-                      _QueuePreview(name: value.text.trim()),
-                ),
-                const SizedBox(height: 14),
-                Form(
-                  key: _formKey,
-                  child: TextFormField(
-                    controller: _name,
-                    textCapitalization: TextCapitalization.words,
-                    textInputAction: TextInputAction.done,
-                    enabled: !_saving,
-                    decoration: const InputDecoration(
-                      labelText: 'Display name',
-                      hintText: 'e.g. Mina A.',
-                      helperText: '1–40 characters',
-                    ),
-                    validator: _validateName,
-                    onFieldSubmitted: (_) => _save(),
-                  ),
-                ),
-                if (_feedback != null) ...[
-                  const SizedBox(height: 6),
-                  Semantics(
-                    liveRegion: true,
-                    child: Row(
-                      children: [
-                        Glyph(
-                          _failed ? DorakGlyph.alert : DorakGlyph.check,
-                          size: 18,
-                          color: _failed ? p.redInk : p.greenInk,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _feedback!,
-                            style: t.textTheme.bodyMedium?.copyWith(
-                              color: _failed ? p.redInk : p.greenInk,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: _saving ? null : _save,
-                  child: Text(_saving ? 'Saving…' : 'Save display name'),
-                ),
+                heading('Last 7 days'),
+                const _Week(),
+                heading('Alerts'),
+                const _AlertsRow(),
+                const SizedBox(height: 30),
+                if (identity != null) _IdRow(identity.memberId),
               ],
             ],
           ),
@@ -226,6 +91,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
+}
+
+/// Opens the name editor; resolves true once a name is saved.
+Future<bool> editName(BuildContext context) async {
+  final member = context.read<MemberProvider>();
+  final saved = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) =>
+        ChangeNotifierProvider.value(value: member, child: const _NameSheet()),
+  );
+  if (saved == true && context.mounted) {
+    showNotice(context, 'Display name saved.');
+  }
+  return saved == true;
 }
 
 /// The machines the member is on or waiting for, on-it first.
@@ -264,9 +145,8 @@ String _shortId(String id) {
 }
 
 class _Hero extends StatelessWidget {
-  const _Hero({required this.name, required this.memberId, this.lines});
+  const _Hero({required this.name, this.lines});
   final String? name;
-  final String memberId;
   final _Lines? lines;
 
   @override
@@ -276,10 +156,17 @@ class _Hero extends StatelessWidget {
     final summary = lines?.summary;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 18, 16, 18),
+        padding: const EdgeInsets.fromLTRB(18, 18, 16, 16),
         child: Row(
           children: [
-            MemberPlate(initials: _initials(name), size: 108),
+            Semantics(
+              button: true,
+              label: 'Edit name',
+              child: GestureDetector(
+                onTap: () => editName(context),
+                child: MemberPlate(initials: _initials(name), size: 108),
+              ),
+            ),
             const SizedBox(width: 18),
             Expanded(
               child: Column(
@@ -308,8 +195,27 @@ class _Hero extends StatelessWidget {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 12),
-                  _IdChip(memberId),
+                  const SizedBox(height: 8),
+                  // No name means no joining: make setting one the action.
+                  name == null
+                      ? FilledButton.tonal(
+                          onPressed: () => editName(context),
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                          ),
+                          child: const Text('Set your name'),
+                        )
+                      : TextButton(
+                          onPressed: () => editName(context),
+                          style: TextButton.styleFrom(
+                            foregroundColor: p.blueInk,
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(0, 44),
+                            alignment: Alignment.centerLeft,
+                            textStyle: archivo(15, FontWeight.w700),
+                          ),
+                          child: const Text('Edit name'),
+                        ),
                 ],
               ),
             ),
@@ -399,70 +305,6 @@ class MemberPlate extends StatelessWidget {
   }
 }
 
-class _IdChip extends StatelessWidget {
-  const _IdChip(this.memberId);
-  final String memberId;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final p = Plates.of(context);
-    return Semantics(
-      button: true,
-      label: 'Member ID $memberId. Copy',
-      excludeSemantics: true,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: () async {
-            await Clipboard.setData(ClipboardData(text: memberId));
-            if (context.mounted) showNotice(context, 'Member ID copied');
-          },
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            alignment: Alignment.centerLeft,
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(10, 5, 12, 5),
-              decoration: ShapeDecoration(
-                shape: StadiumBorder(
-                  side: BorderSide(color: t.colorScheme.outline),
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'ID',
-                    style: archivo(
-                      12,
-                      FontWeight.w700,
-                      width: 80,
-                    ).copyWith(color: t.colorScheme.onSurfaceVariant),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    _shortId(memberId),
-                    style: stamp(17, color: t.colorScheme.onSurface),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Copy',
-                    style: archivo(
-                      12.5,
-                      FontWeight.w700,
-                    ).copyWith(color: p.blueInk),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _LinesView extends StatelessWidget {
   const _LinesView({
     required this.list,
@@ -480,7 +322,7 @@ class _LinesView extends StatelessWidget {
     final t = Theme.of(context);
     final p = Plates.of(context);
     if (list.status == ReadStatus.loading) {
-      return const Skeleton(child: Bone(height: 92, radius: 20));
+      return const Skeleton(child: Bone(height: 150, radius: 20));
     }
     if (list.status == ReadStatus.error) {
       return Card(
@@ -518,7 +360,13 @@ class _LinesView extends StatelessWidget {
     return Column(
       children: [
         for (final line in lines.items) ...[
-          _LineCard(line: line, memberId: memberId),
+          // Each card runs the machine's own live commands, so "I'm done"
+          // and "Leave" behave exactly as on the machine's page.
+          MachineScope(
+            key: ValueKey(line.machine.id),
+            machineId: line.machine.id,
+            child: _LineCard(machine: line.machine, memberId: memberId),
+          ),
           if (line != lines.items.last) const SizedBox(height: 10),
         ],
       ],
@@ -527,43 +375,41 @@ class _LinesView extends StatelessWidget {
 }
 
 class _LineCard extends StatelessWidget {
-  const _LineCard({required this.line, required this.memberId});
-  final _Line line;
+  const _LineCard({required this.machine, required this.memberId});
+  final Machine machine;
   final String memberId;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    final p = Plates.of(context);
-    final m = line.machine;
-    final onIt = line.place == 0;
-    final wait = formatEstimatedWait(
-      estimateWaitSeconds(m, memberId: memberId, now: LiveClock.of(context)),
-    );
-    return Pressable(
-      onTap: () => openMachine(context, m.id),
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+    final onIt = machine.occupant?.memberId == memberId;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            onTap: () => openMachine(context, machine.id),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 12, 10),
+              child: Row(
                 children: [
-                  Glyph(equipmentGlyph(m), size: 26),
+                  Glyph(equipmentGlyph(machine), size: 26),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          m.name,
+                          machine.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: t.textTheme.titleMedium,
                         ),
                         Text(
-                          onIt ? "It's yours now" : 'Your turn in $wait',
+                          onIt
+                              ? "It's yours now"
+                              : '${machine.muscleGroup} · ${machine.id}',
                           style: t.textTheme.bodySmall?.copyWith(
                             color: t.colorScheme.onSurfaceVariant,
                           ),
@@ -571,17 +417,453 @@ class _LineCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Text(
-                    onIt ? 'ON IT' : '#${line.place}',
-                    style: stamp(onIt ? 26 : 34, color: p.blueInk),
+                  // "Open" arrow: the back arrow, mirrored.
+                  Transform.flip(
+                    flipX: true,
+                    child: Glyph(
+                      DorakGlyph.arrowLeft,
+                      size: 20,
+                      color: t.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              PlateSleeve(machine: m, memberId: memberId),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+            child: Column(
+              children: [
+                PlateSleeve(machine: machine, memberId: memberId),
+                const SizedBox(height: 14),
+                const MachineActions(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Seven days of finished turns as plate stacks, one plate per turn.
+class _Week extends StatelessWidget {
+  const _Week();
+
+  static const _maxPlates = 8;
+  static const _weekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+  static String _time(Duration d) {
+    final m = d.inMinutes;
+    if (m < 60) return '$m min';
+    return m % 60 == 0 ? '${m ~/ 60}h' : '${m ~/ 60}h ${m % 60}m';
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: activity,
+    builder: (context, _) {
+      final t = Theme.of(context);
+      final p = Plates.of(context);
+      final now = LiveClock.of(context);
+      final days = activity.perDay(now);
+      final week = activity.week(now);
+      final summary = week.turns == 0
+          ? "No turns yet. Each time you tap I'm done, a plate lands here."
+          : '${week.turns} ${week.turns == 1 ? 'turn' : 'turns'} · '
+                '${_time(week.time)} on machines · '
+                'mostly ${week.top}';
+
+      Widget column(int i) {
+        final count = days[i];
+        final today = i == 6;
+        final shown = count > _maxPlates ? _maxPlates - 1 : count;
+        return Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              if (count > shown)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Text(
+                    '+${count - shown}',
+                    style: stamp(13, color: p.blueInk),
+                  ),
+                ),
+              for (var k = 0; k < shown; k++)
+                Container(
+                  width: 30,
+                  height: 7,
+                  margin: const EdgeInsets.only(top: 2.5),
+                  decoration: BoxDecoration(
+                    // Past days recede; on dark ground less, or they turn murky.
+                    color: today
+                        ? p.blue
+                        : p.blue.withValues(
+                            alpha: t.brightness == Brightness.dark
+                                ? 0.75
+                                : 0.55,
+                          ),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              const SizedBox(height: 6),
+              Container(height: 2, color: p.sleeve),
+              const SizedBox(height: 6),
+              Text(
+                today
+                    ? 'Today'
+                    : _weekdays[ActivityLog.day(now, 6 - i).weekday - 1],
+                style: archivo(12, today ? FontWeight.w800 : FontWeight.w600)
+                    .copyWith(
+                      color: today
+                          ? t.colorScheme.onSurface
+                          : t.colorScheme.onSurfaceVariant,
+                    ),
+              ),
             ],
           ),
+        );
+      }
+
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 18, 14, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                label:
+                    'Turns per day, oldest first: ${days.join(', ')}. '
+                    '$summary',
+                excludeSemantics: true,
+                child: SizedBox(
+                  height: 116,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [for (var i = 0; i < 7; i++) column(i)],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  summary,
+                  style: t.textTheme.bodyMedium?.copyWith(
+                    color: week.turns == 0
+                        ? t.colorScheme.onSurfaceVariant
+                        : t.colorScheme.onSurface,
+                    fontWeight: week.turns == 0 ? null : FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Whether a turn alert can reach the member, and the fix when it can't.
+class _AlertsRow extends StatefulWidget {
+  const _AlertsRow();
+
+  @override
+  State<_AlertsRow> createState() => _AlertsRowState();
+}
+
+class _AlertsRowState extends State<_AlertsRow> {
+  bool _blocked = false;
+  // Re-check when returning from Android settings.
+  late final _lifecycle = AppLifecycleListener(onResume: _check);
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle;
+    _check();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _check() async {
+    final blocked = await push?.notificationsBlocked() ?? false;
+    if (mounted && blocked != _blocked) setState(() => _blocked = blocked);
+  }
+
+  Future<void> _allow() async {
+    await push?.askPermission();
+    await _check();
+    if (_blocked && mounted) {
+      showNotice(
+        context,
+        'Android stopped asking. Allow notifications for Dorak in your '
+        'phone settings.',
+        error: true,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: settings,
+    builder: (context, _) {
+      final t = Theme.of(context);
+      final p = Plates.of(context);
+      final on = settings.turnAlerts;
+      final blocked = on && _blocked;
+      final (glyph, tone, title, body) = !on
+          ? (
+              DorakGlyph.bell,
+              t.colorScheme.onSurfaceVariant,
+              'Turn alerts are off',
+              "You won't hear when a machine is yours.",
+            )
+          : blocked
+          ? (
+              DorakGlyph.alert,
+              p.redInk,
+              'Notifications are blocked',
+              "You'll miss your turn while Dorak is closed.",
+            )
+          : (
+              DorakGlyph.bell,
+              p.greenInk,
+              'Turn alerts are on',
+              "We'll tell you when a machine is yours.",
+            );
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+          child: Row(
+            children: [
+              Glyph(glyph, color: tone),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: t.textTheme.titleSmall?.copyWith(
+                        color: blocked ? p.redInk : null,
+                      ),
+                    ),
+                    Text(
+                      body,
+                      style: t.textTheme.bodySmall?.copyWith(
+                        color: t.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (blocked)
+                FilledButton(
+                  onPressed: _allow,
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+                  child: const Text('Allow'),
+                )
+              else
+                Switch(
+                  value: on,
+                  onChanged: (v) {
+                    settings.setTurnAlerts(v);
+                    if (v) _check();
+                  },
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Kept small at the bottom: members rarely need it, support sometimes does.
+class _IdRow extends StatelessWidget {
+  const _IdRow(this.memberId);
+  final String memberId;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final muted = t.colorScheme.onSurfaceVariant;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              'Member ID',
+              style: t.textTheme.bodySmall?.copyWith(color: muted),
+            ),
+            const SizedBox(width: 8),
+            Text(_shortId(memberId), style: stamp(16, color: muted)),
+            const Spacer(),
+            TextButton(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: memberId));
+                if (context.mounted) showNotice(context, 'Member ID copied');
+              },
+              child: Semantics(
+                label: 'Copy member ID $memberId',
+                excludeSemantics: true,
+                child: const Text('Copy'),
+              ),
+            ),
+          ],
+        ),
+        Text(
+          'Your name, ID and history are kept on this phone. Reinstalling '
+          'Dorak starts them fresh.',
+          style: t.textTheme.bodySmall?.copyWith(color: muted),
+        ),
+      ],
+    );
+  }
+}
+
+/// The name editor: a live preview of the plate others will see, then the
+/// field. Pops true after a successful save.
+class _NameSheet extends StatefulWidget {
+  const _NameSheet();
+
+  @override
+  State<_NameSheet> createState() => _NameSheetState();
+}
+
+class _NameSheetState extends State<_NameSheet> {
+  final _formKey = GlobalKey<FormState>();
+  late final _name = TextEditingController(
+    text: context.read<MemberProvider>().identity?.displayName ?? '',
+  );
+  bool _saving = false;
+  String? _failure;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  String? _validateName(String? value) {
+    try {
+      MemberIdentityService.validateDisplayName(value ?? '');
+      return null;
+    } on FormatException {
+      return 'Enter a name with 1–40 characters after trimming.';
+    }
+  }
+
+  Future<void> _save() async {
+    if (_saving || !_formKey.currentState!.validate()) return;
+    final member = context.read<MemberProvider>();
+    setState(() {
+      _saving = true;
+      _failure = null;
+    });
+    try {
+      await member.saveDisplayName(_name.text);
+      if (!mounted) return;
+      if (member.status != MemberStatus.ready || member.identity == null) {
+        setState(() => _failure = 'Could not load the saved name. Try again.');
+        return;
+      }
+      Navigator.pop(context, true);
+    } on FormatException {
+      if (mounted) _formKey.currentState?.validate();
+    } on Object {
+      if (mounted) {
+        setState(() => _failure = 'Could not save your name. Try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final p = Plates.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        20 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Name on your plate', style: t.textTheme.titleLarge),
+            const SizedBox(height: 4),
+            Text(
+              'Others see it in every line you join.',
+              style: t.textTheme.bodyMedium?.copyWith(
+                color: t.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 16),
+            ValueListenableBuilder(
+              valueListenable: _name,
+              builder: (context, value, _) =>
+                  _QueuePreview(name: value.text.trim()),
+            ),
+            const SizedBox(height: 16),
+            Form(
+              key: _formKey,
+              child: TextFormField(
+                controller: _name,
+                autofocus: true,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.done,
+                enabled: !_saving,
+                decoration: const InputDecoration(
+                  labelText: 'Display name',
+                  hintText: 'e.g. Mina A.',
+                  helperText: '1–40 characters',
+                ),
+                validator: _validateName,
+                onFieldSubmitted: (_) => _save(),
+              ),
+            ),
+            if (_failure != null) ...[
+              const SizedBox(height: 6),
+              Semantics(
+                liveRegion: true,
+                child: Row(
+                  children: [
+                    Glyph(DorakGlyph.alert, size: 18, color: p.redInk),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _failure!,
+                        style: t.textTheme.bodyMedium?.copyWith(
+                          color: p.redInk,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _saving ? null : _save,
+              child: Text(_saving ? 'Saving…' : 'Save display name'),
+            ),
+          ],
         ),
       ),
     );

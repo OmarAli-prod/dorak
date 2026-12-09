@@ -50,15 +50,26 @@ void main() {
     child: const MaterialApp(home: Scaffold(body: ProfileScreen())),
   );
 
+  // The name editor lives in a sheet opened from the plate card.
+  Future<void> openEditor(WidgetTester tester) async {
+    final set = find.text('Set your name');
+    await tester.tap(set.evaluate().isNotEmpty ? set : find.text('Edit name'));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('shows local ID and rejects blank and overlong names inline', (
     tester,
   ) async {
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
-    expect(find.text('TEST'), findsOneWidget); // member-test, stamped short
+    // The ID sits small at the bottom of the screen.
+    await tester.scrollUntilVisible(find.text('TEST'), 300); // member-test
     expect(find.text('Workout history'), findsNothing);
     expect(find.text('Sign out'), findsNothing);
+    await tester.drag(find.byType(ListView), const Offset(0, 3000));
+    await tester.pumpAndSettle();
 
+    await openEditor(tester);
     await tester.enterText(find.byType(TextFormField), '   ');
     await tester.tap(find.text('Save display name'));
     await tester.pump();
@@ -83,11 +94,14 @@ void main() {
   ) async {
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
+    await openEditor(tester);
     await tester.enterText(find.byType(TextFormField), '  Ada Lovelace  ');
     await tester.tap(find.text('Save display name'));
     await tester.pumpAndSettle();
     expect(find.text('Display name saved.'), findsOneWidget);
-    expect(find.text('Ada Lovelace'), findsWidgets);
+    expect(find.byType(TextFormField), findsNothing); // sheet closed
+    expect(find.text('Ada Lovelace'), findsOneWidget);
+    expect(find.text('AL'), findsOneWidget); // initials re-stamped
     expect(member.identity?.displayName, 'Ada Lovelace');
     expect(
       (await MemberIdentityService(store).load()).displayName,
@@ -95,15 +109,15 @@ void main() {
     );
   });
 
-  testWidgets('prefills previously saved name', (tester) async {
+  testWidgets('editor opens prefilled with the saved name', (tester) async {
     await member.saveDisplayName('Mina');
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
+    await openEditor(tester);
     expect(
       tester.widget<TextFormField>(find.byType(TextFormField)).controller?.text,
       'Mina',
     );
-    expect(find.text('Mina'), findsWidgets);
   });
 
   testWidgets('reflects a name saved elsewhere while the profile is mounted', (
@@ -112,15 +126,14 @@ void main() {
     await tester.pumpWidget(app());
     await member.saveDisplayName('Mina');
     await tester.pump();
-    expect(
-      tester.widget<TextFormField>(find.byType(TextFormField)).controller?.text,
-      'Mina',
-    );
+    expect(find.text('Mina'), findsOneWidget);
+    expect(find.text('Edit name'), findsOneWidget);
   });
 
   testWidgets('save failure keeps input and offers retry', (tester) async {
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
+    await openEditor(tester);
     store.failNextNameWrite = true;
     await tester.enterText(find.byType(TextFormField), 'Bob');
     await tester.tap(find.text('Save display name'));
@@ -152,6 +165,6 @@ void main() {
     store.failReads = false;
     await tester.tap(find.text('Retry profile'));
     await tester.pumpAndSettle();
-    expect(find.text('TEST'), findsOneWidget); // member-test, stamped short
+    await tester.scrollUntilVisible(find.text('TEST'), 300); // member-test
   });
 }

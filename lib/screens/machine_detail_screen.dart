@@ -9,6 +9,7 @@ import '../providers/member_provider.dart';
 import '../providers/read_status.dart';
 import '../repositories/machine_repository.dart';
 import '../repositories/queue_repository.dart';
+import '../services/activity_log.dart';
 import '../services/member_identity_service.dart';
 import '../services/push_service.dart';
 import '../settings.dart';
@@ -362,10 +363,22 @@ class MachineActions extends StatelessWidget {
               : () => _run(
                   context,
                   provider,
-                  () => provider.done(
-                    identity.memberId,
-                    machine.occupant!.turnId,
-                  ),
+                  () async {
+                    final turn = machine.occupant!;
+                    final ok = await provider.done(
+                      identity.memberId,
+                      turn.turnId,
+                    );
+                    if (ok) {
+                      activity.record(
+                        machineId: machine.id,
+                        machineName: machine.name,
+                        start: turn.startedAt,
+                        end: DateTime.now(),
+                      );
+                    }
+                    return ok;
+                  },
                   (_) => next == null
                       ? 'Turn finished. The machine is free.'
                       : 'Turn finished. ${next.displayName} is up.',

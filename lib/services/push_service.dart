@@ -62,6 +62,17 @@ final class PushService {
     }
   }
 
+  /// True when Android blocks Dorak's notifications, so closed-app alerts
+  /// cannot arrive. False when allowed or when the state cannot be read.
+  Future<bool> notificationsBlocked() async {
+    try {
+      final current = await _messaging.getNotificationSettings();
+      return current.authorizationStatus == AuthorizationStatus.denied;
+    } on Object {
+      return false;
+    }
+  }
+
   Future<void> _save() async {
     final uid = _auth.currentUser?.uid, token = _token, memberId = _memberId;
     if (uid == null || token == null || memberId == null) return;

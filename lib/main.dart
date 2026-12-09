@@ -12,6 +12,7 @@ import 'screens/dashboard_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/scan_screen.dart';
 import 'screens/settings_screen.dart';
+import 'services/activity_log.dart';
 import 'services/firebase_bootstrap.dart';
 import 'services/member_identity_service.dart';
 import 'services/push_service.dart';
@@ -24,6 +25,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Saved theme first, so the app never flashes the wrong one.
   await settings.attach(SharedPreferencesMemberIdentityStore());
+  await activity.attach(SharedPreferencesMemberIdentityStore());
   runApp(const DorakBoot());
 }
 

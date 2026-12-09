@@ -18,6 +18,7 @@ import 'package:dorak/providers/qr_provider.dart';
 import 'package:dorak/repositories/machine_repository.dart';
 import 'package:dorak/repositories/queue_repository.dart';
 import 'package:dorak/screens/machine_detail_screen.dart';
+import 'package:dorak/services/activity_log.dart';
 import 'package:dorak/services/member_identity_service.dart';
 import 'package:dorak/settings.dart';
 import 'package:flutter/material.dart';
@@ -58,7 +59,7 @@ Machine _m(
   updatedAt: _t0,
 );
 
-List<Machine> seed({bool meWaiting = false}) => [
+List<Machine> seed({bool meWaiting = false, bool meOn = false}) => [
   _m(
     'DRK-01',
     'Bench Press',
@@ -74,7 +75,7 @@ List<Machine> seed({bool meWaiting = false}) => [
   ),
   _m('DRK-02', 'Incline Press', 'Chest', 360),
   _m('DRK-03', 'Lat Pulldown', 'Back', 300, on: _on('s', 'Salma')),
-  _m('DRK-04', 'Seated Row', 'Back', 300),
+  _m('DRK-04', 'Seated Row', 'Back', 300, on: meOn ? _on(me, 'Omar') : null),
   _m(
     'DRK-05',
     'Squat Rack',
@@ -207,12 +208,40 @@ Future<void> main() async {
   };
   settings.amoled = q['theme'] == 'amoled';
   settings.favourites.addAll(['DRK-01', 'DRK-05']);
+  if (scene == 'profile') {
+    // A believable week of finished turns for the profile's plate chart.
+    final today = DateTime.now();
+    for (final (daysAgo, name, minutes) in const [
+      (6, 'Bench Press', 6),
+      (6, 'Lat Pulldown', 5),
+      (4, 'Squat Rack', 9),
+      (4, 'Squat Rack', 8),
+      (4, 'Leg Press', 6),
+      (3, 'Treadmill 1', 15),
+      (1, 'Squat Rack', 8),
+      (1, 'Squat Rack', 9),
+      (1, 'Bench Press', 6),
+      (1, 'Seated Row', 5),
+      (0, 'Squat Rack', 7),
+    ]) {
+      final end = DateTime(today.year, today.month, today.day - daysAgo, 17);
+      activity.record(
+        machineId: name,
+        machineName: name,
+        start: end.subtract(Duration(minutes: minutes)),
+        end: end,
+      );
+    }
+  }
   // Capture aid: slow=N stretches every animation N times and spaces the
   // simulated gym events so mid-motion frames can be screenshotted.
   final slow = double.tryParse(q['slow'] ?? '') ?? 1;
   timeDilation = slow;
   final repo = DemoRepo(
-    seed(meWaiting: scene == 'detail-waiting' || scene == 'profile'),
+    seed(
+      meWaiting: scene == 'detail-waiting' || scene == 'profile',
+      meOn: scene == 'profile',
+    ),
     mode: q['state'],
   );
   final store = MemoryStore({
