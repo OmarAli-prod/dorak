@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'services/firebase_bootstrap.dart';
@@ -13,6 +14,10 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     await FirebaseBootstrap.initialize();
+    // ponytail: anonymous auth only gates Firestore to app clients; real accounts are a later phase.
+    if (FirebaseAuth.instance.currentUser == null) {
+      await FirebaseAuth.instance.signInAnonymously();
+    }
     runApp(const AppProviders(child: DorakApp()));
   } on Object catch (error) {
     runApp(
