@@ -2,13 +2,17 @@ import 'package:flutter/material.dart';
 
 class AppSettings extends ChangeNotifier {
   ThemeMode themeMode = ThemeMode.system;
+
+  /// True-black dark theme for OLED screens; only applies while dark.
+  bool amoled = false;
   bool turnAlerts = true;
   bool queueUpdates = true;
   bool vibrate = true;
   final Set<String> favourites = {'DRK-01', 'DRK-05'};
 
-  void setThemeMode(ThemeMode mode) {
+  void setThemeMode(ThemeMode mode, {bool amoled = false}) {
     themeMode = mode;
+    this.amoled = amoled;
     notifyListeners();
   }
 

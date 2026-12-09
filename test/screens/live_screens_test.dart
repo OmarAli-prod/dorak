@@ -9,6 +9,7 @@ import 'package:dorak/repositories/machine_repository.dart';
 import 'package:dorak/repositories/queue_repository.dart';
 import 'package:dorak/services/member_identity_service.dart';
 import 'package:dorak/screens/machine_detail_screen.dart';
+import 'package:dorak/ui/kit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -79,7 +80,7 @@ void main() {
     'dashboard shows loading, empty, live counts, wait and local filter',
     (tester) async {
       await tester.pumpWidget(app(const DorakApp()));
-      expect(find.byType(CircularProgressIndicator), findsWidgets);
+      expect(find.byType(Skeleton), findsWidgets);
       machines.emitAll();
       await tester.pump();
       expect(find.text('No machines available yet.'), findsOneWidget);
@@ -99,7 +100,7 @@ void main() {
       expect(find.text('1 waiting'), findsOneWidget);
       expect(find.text('1'), findsNWidgets(2));
       expect(find.text('0'), findsOneWidget);
-      expect(find.text('~10 min'), findsOneWidget);
+      expect(find.text('~10 MIN', findRichText: true), findsOneWidget);
       await tester.tap(find.text('Chest').first);
       await tester.pump();
       expect(find.text('Bench Press'), findsOneWidget);
@@ -149,7 +150,10 @@ void main() {
     expect(find.text('Leave'), findsOneWidget);
     expect(find.textContaining('You are #1'), findsOneWidget);
     await tester.tap(find.text('Leave'));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.text('Leave the queue?'), findsOneWidget);
+    await tester.tap(find.text('Leave queue'));
+    await tester.pumpAndSettle();
     expect(find.text('Join queue · ~5 min'), findsOneWidget);
   });
 
@@ -199,8 +203,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Enter a name with 1–40 characters.'), findsOneWidget);
     expect(queues.calls, 0);
-    await tester.tap(find.text('Set name to join'));
-    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Mina');
     await tester.tap(find.text('Save and join'));
     await tester.pumpAndSettle();

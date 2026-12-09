@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../providers/member_provider.dart';
 import '../services/member_identity_service.dart';
 import '../theme.dart';
+import '../ui/glyphs.dart';
+import '../ui/kit.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -86,56 +88,111 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  static String _initials(String? name) {
+    final parts = (name ?? '').trim().split(RegExp(r'\s+'));
+    final letters = parts.where((p) => p.isNotEmpty).take(2).map((p) => p[0]);
+    return letters.join().toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = Plates.of(context);
     final member = context.watch<MemberProvider>();
     final identity = member.identity;
+    final initials = _initials(identity?.displayName);
 
     return SafeArea(
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
             children: [
               Text('Your profile', style: theme.textTheme.headlineMedium),
               const SizedBox(height: 4),
               Text(
                 'Your name and member ID are stored on this device.',
-                style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 20),
               if (member.status == MemberStatus.loading)
-                const Center(child: CircularProgressIndicator())
+                const Skeleton(child: Bone(height: 88, radius: 20))
               else if (member.status == MemberStatus.error && identity == null)
                 Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: [
-                        const Text('Could not load your profile.'),
-                        const SizedBox(height: 8),
-                        OutlinedButton(
-                          onPressed: member.load,
-                          child: const Text('Retry profile'),
-                        ),
-                      ],
+                  child: FeedbackView(
+                    glyph: DorakGlyph.alert,
+                    tone: p.redInk,
+                    title: 'Could not load your profile.',
+                    message:
+                        'Your member ID could not be read from this '
+                        'device.',
+                    action: FilledButton.icon(
+                      onPressed: member.load,
+                      icon: const Glyph(DorakGlyph.refresh, size: 20),
+                      label: const Text('Retry profile'),
                     ),
                   ),
                 )
               else ...[
                 Card(
-                  child: ListTile(
-                    leading: const Icon(
-                      Icons.person_outline,
-                      color: brandGreen,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 56,
+                          height: 56,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: p.blue,
+                            shape: BoxShape.circle,
+                          ),
+                          child: initials.isEmpty
+                              ? Glyph(DorakGlyph.person, color: p.onBlue)
+                              : Text(
+                                  initials,
+                                  style: archivo(
+                                    22,
+                                    FontWeight.w800,
+                                  ).copyWith(color: p.onBlue),
+                                ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                identity?.displayName ?? 'No display name yet',
+                                style: theme.textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Member ID: ${identity?.memberId ?? ''}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    title: Text(identity?.displayName ?? 'No display name yet'),
-                    subtitle: Text('Member ID: ${identity?.memberId ?? ''}'),
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 24),
+                Text('Name in queues', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 4),
+                Text(
+                  'Shown to others when you are on a machine or waiting.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 12),
                 Form(
                   key: _formKey,
                   child: TextFormField(
@@ -145,19 +202,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     enabled: !_saving,
                     decoration: const InputDecoration(
                       labelText: 'Display name',
-                      hintText: 'Name shown in the queue',
-                      helperText: '1–40 characters after trimming',
+                      hintText: 'e.g. Mina A.',
+                      helperText: '1–40 characters',
                     ),
                     validator: _validateName,
                     onFieldSubmitted: (_) => _save(),
                   ),
                 ),
                 if (_feedback != null) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    _feedback!,
-                    style: TextStyle(
-                      color: _failed ? theme.colorScheme.error : brandGreen,
+                  const SizedBox(height: 4),
+                  Semantics(
+                    liveRegion: true,
+                    child: Row(
+                      children: [
+                        Glyph(
+                          _failed ? DorakGlyph.alert : DorakGlyph.check,
+                          size: 18,
+                          color: _failed ? p.redInk : p.greenInk,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _feedback!,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: _failed ? p.redInk : p.greenInk,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],

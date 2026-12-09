@@ -3,6 +3,9 @@ import 'package:flutter/foundation.dart';
 import '../domain/machine_code.dart';
 import '../repositories/machine_repository.dart';
 
+/// Why the last lookup failed; the scan screen titles its error card from it.
+enum QrError { notDorak, invalidCode, notFound, network, camera }
+
 /// Resolves camera and typed codes through the machine repository.
 final class QrProvider extends ChangeNotifier {
   QrProvider(this._machines);
@@ -11,34 +14,48 @@ final class QrProvider extends ChangeNotifier {
   bool _disposed = false;
   bool pending = false;
   String? errorMessage;
+  QrError? error;
 
-  Future<String?> resolvePayload(String payload) =>
-      _resolve(() => parseMachineQrPayload(payload));
+  Future<String?> resolvePayload(String payload) => _resolve(
+    () => parseMachineQrPayload(payload),
+    QrError.notDorak,
+    "This QR code isn't a Dorak machine sticker. Look for the sticker with a "
+    'code like DRK-05 under it.',
+  );
 
-  Future<String?> resolveCode(String rawCode) =>
-      _resolve(() => validateMachineCode(rawCode.trim().toUpperCase()));
+  Future<String?> resolveCode(String rawCode) => _resolve(
+    () => validateMachineCode(rawCode.trim().toUpperCase()),
+    QrError.invalidCode,
+    'Machine codes look like DRK-05, with no spaces.',
+  );
 
-  Future<String?> _resolve(String Function() readCode) async {
+  Future<String?> _resolve(
+    String Function() readCode,
+    QrError invalid,
+    String invalidMessage,
+  ) async {
     if (_disposed || pending) return null;
     pending = true;
     errorMessage = null;
+    error = null;
     notifyListeners();
     try {
       final id = readCode();
       final machine = await _machines.getMachine(id);
       if (_disposed) return null;
       if (machine == null) {
-        errorMessage = 'No machine with code $id.';
+        _fail(QrError.notFound, 'No machine with code $id at this gym.');
         return null;
       }
       return machine.id;
     } on FormatException {
-      if (!_disposed) errorMessage = 'Invalid machine QR or code.';
+      _fail(invalid, invalidMessage);
       return null;
     } on Object {
-      if (!_disposed) {
-        errorMessage = 'Could not look up the machine. Try again.';
-      }
+      _fail(
+        QrError.network,
+        "Couldn't reach Dorak. Check your connection and try again.",
+      );
       return null;
     } finally {
       if (!_disposed) {
@@ -48,9 +65,23 @@ final class QrProvider extends ChangeNotifier {
     }
   }
 
+  void _fail(QrError kind, String message) {
+    if (_disposed) return;
+    error = kind;
+    errorMessage = message;
+  }
+
   void showScannerError(String message) {
     if (_disposed) return;
+    error = QrError.camera;
     errorMessage = message;
+    notifyListeners();
+  }
+
+  void clearError() {
+    if (_disposed || error == null) return;
+    error = null;
+    errorMessage = null;
     notifyListeners();
   }
 

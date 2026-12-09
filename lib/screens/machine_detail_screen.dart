@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../domain/wait_estimator.dart';
@@ -8,9 +9,11 @@ import '../providers/member_provider.dart';
 import '../providers/read_status.dart';
 import '../repositories/machine_repository.dart';
 import '../repositories/queue_repository.dart';
+import '../services/member_identity_service.dart';
 import '../settings.dart';
 import '../theme.dart';
-import 'dashboard_screen.dart';
+import '../ui/glyphs.dart';
+import '../ui/kit.dart';
 import 'format_wait.dart';
 
 Future<void> openMachine(BuildContext context, String machineId) {
@@ -21,9 +24,11 @@ Future<void> openMachine(BuildContext context, String machineId) {
   );
 }
 
-class MachineDetailScreen extends StatelessWidget {
-  const MachineDetailScreen({super.key, required this.machineId});
+/// Live subscription + commands for one machine, for any subtree.
+class MachineScope extends StatelessWidget {
+  const MachineScope({super.key, required this.machineId, required this.child});
   final String machineId;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) => ChangeNotifierProvider(
@@ -32,65 +37,21 @@ class MachineDetailScreen extends StatelessWidget {
       context.read<QueueRepository>(),
       machineId,
     ),
-    child: const _MachineDetailView(),
+    child: child,
   );
+}
+
+class MachineDetailScreen extends StatelessWidget {
+  const MachineDetailScreen({super.key, required this.machineId});
+  final String machineId;
+
+  @override
+  Widget build(BuildContext context) =>
+      MachineScope(machineId: machineId, child: const _MachineDetailView());
 }
 
 class _MachineDetailView extends StatelessWidget {
   const _MachineDetailView();
-
-  Future<void> _runCommand(
-    BuildContext context,
-    MachineDetailProvider provider,
-    Future<bool> Function() action,
-  ) async {
-    await action();
-    if (!context.mounted) return;
-    final message = provider.commandMessage;
-    if (message == null) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  Future<void> _joinOrName(
-    BuildContext context,
-    MachineDetailProvider detail,
-    MemberProvider member,
-  ) async {
-    final identity = member.identity;
-    if (identity == null) return;
-    if (identity.displayName == null) {
-      final name = await showDialog<String>(
-        context: context,
-        builder: (_) => const _NameDialog(),
-      );
-      if (name == null || !context.mounted) return;
-      try {
-        await member.saveDisplayName(name);
-      } on FormatException {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Enter a name with 1–40 characters.')),
-          );
-        }
-        return;
-      } on Object {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Could not save your name. Try again.'),
-            ),
-          );
-        }
-        return;
-      }
-      if (!context.mounted || member.identity == null) return;
-      await _runCommand(context, detail, () => detail.join(member.identity!));
-      return;
-    }
-    await _runCommand(context, detail, () => detail.join(identity));
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -98,262 +59,541 @@ class _MachineDetailView extends StatelessWidget {
     final member = context.watch<MemberProvider>();
     final machine = provider.machine;
     final wide = MediaQuery.sizeOf(context).width >= 700;
+    final me = member.identity?.memberId;
     return Scaffold(
       appBar: AppBar(
-        title: Text(machine?.name ?? provider.machineId),
-        actions: machine == null
-            ? null
-            : [
-                ListenableBuilder(
-                  listenable: settings,
-                  builder: (context, _) {
-                    final favourite = settings.favourites.contains(machine.id);
-                    return IconButton(
-                      tooltip: favourite
-                          ? 'Remove from favourites'
-                          : 'Add to favourites',
-                      icon: Icon(
-                        favourite ? Icons.star : Icons.star_border,
-                        color: favourite ? brandGreen : null,
-                      ),
-                      onPressed: () => settings.toggleFavourite(machine.id),
-                    );
-                  },
-                ),
-              ],
+        actions: machine == null ? null : [_FavouriteButton(id: machine.id)],
       ),
-      body: switch (provider.status) {
-        ReadStatus.loading => const Center(child: CircularProgressIndicator()),
-        ReadStatus.empty => _ReadFeedback(
-          message: 'Machine not found.',
-          retry: provider.retry,
-        ),
-        ReadStatus.error => _ReadFeedback(
-          message: 'Could not load this machine.',
-          retry: provider.retry,
-        ),
-        ReadStatus.ready => SafeArea(
-          child: wide
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: ListView(
-                        padding: const EdgeInsets.all(20),
-                        children: [
-                          _NowCard(machine: machine!),
-                          const SizedBox(height: 16),
-                          _TurnInfo(machine: machine),
-                        ],
+      body: AnimatedSwitcher(
+        duration: motion(context, 220),
+        child: switch (provider.status) {
+          ReadStatus.loading => const _DetailSkeleton(),
+          ReadStatus.empty => _ReadFeedback(
+            title: 'Machine not found.',
+            message:
+                'Code ${provider.machineId} is not set up at this gym. '
+                'It may have been removed.',
+            retry: provider.retry,
+          ),
+          ReadStatus.error => _ReadFeedback(
+            title: 'Could not load this machine.',
+            message: 'Check your connection and try again.',
+            retry: provider.retry,
+          ),
+          ReadStatus.ready => SafeArea(
+            bottom: false,
+            child: wide
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(24, 4, 12, 24),
+                          children: [
+                            _Hero(machine: machine!),
+                            const SizedBox(height: 20),
+                            _NowPanel(machine: machine, memberId: me),
+                          ],
+                        ),
                       ),
-                    ),
-                    Expanded(
-                      child: ListView(
-                        padding: const EdgeInsets.all(20),
-                        children: [
-                          _QueueList(
-                            machine: machine,
-                            memberId: member.identity?.memberId,
-                          ),
-                        ],
+                      Expanded(
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(12, 4, 24, 24),
+                          children: [
+                            _QueueList(machine: machine, memberId: me),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                )
-              : ListView(
-                  padding: const EdgeInsets.all(20),
-                  children: [
-                    _NowCard(machine: machine!),
-                    const SizedBox(height: 16),
-                    _TurnInfo(machine: machine),
-                    const SizedBox(height: 16),
-                    _QueueList(
-                      machine: machine,
-                      memberId: member.identity?.memberId,
-                    ),
-                  ],
-                ),
-        ),
-      },
+                    ],
+                  )
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                    children: [
+                      _Hero(machine: machine!),
+                      const SizedBox(height: 20),
+                      _NowPanel(machine: machine, memberId: me),
+                      const SizedBox(height: 28),
+                      _QueueList(machine: machine, memberId: me),
+                    ],
+                  ),
+          ),
+        },
+      ),
       bottomNavigationBar:
           provider.status != ReadStatus.ready || machine == null
           ? null
-          : SafeArea(
-              minimum: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-              child: _actions(context, provider, member, machine),
+          : DecoratedBox(
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainer,
+                border: Border(
+                  top: BorderSide(color: Plates.of(context).hairline),
+                ),
+              ),
+              child: SafeArea(
+                minimum: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                child: const MachineActions(),
+              ),
             ),
     );
   }
+}
 
-  Widget _actions(
+class _FavouriteButton extends StatelessWidget {
+  const _FavouriteButton({required this.id});
+  final String id;
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: settings,
+    builder: (context, _) {
+      final on = settings.favourites.contains(id);
+      return IconButton(
+        tooltip: on ? 'Remove from favourites' : 'Add to favourites',
+        isSelected: on,
+        // The star pops in when pinned; unpinning just swaps back.
+        icon: AnimatedSwitcher(
+          duration: motion(context, on ? 300 : 120),
+          transitionBuilder: (child, a) => ScaleTransition(
+            scale: Tween(
+              begin: 0.6,
+              end: 1.0,
+            ).animate(CurvedAnimation(parent: a, curve: Curves.easeOutBack)),
+            child: FadeTransition(opacity: a, child: child),
+          ),
+          child: Glyph(
+            on ? DorakGlyph.star : DorakGlyph.starHollow,
+            key: ValueKey(on),
+            color: on
+                ? Plates.of(context).yellowInk
+                : Theme.of(context).colorScheme.onSurface,
+          ),
+        ),
+        onPressed: () {
+          HapticFeedback.selectionClick();
+          settings.toggleFavourite(id);
+        },
+      );
+    },
+  );
+}
+
+/// The primary action for the current member on the scoped machine.
+/// Used by the detail screen's bottom bar and the scan preview sheet.
+class MachineActions extends StatelessWidget {
+  const MachineActions({super.key, this.onDone});
+
+  /// Called after a successful command, e.g. to close a sheet.
+  final VoidCallback? onDone;
+
+  Future<void> _run(
     BuildContext context,
     MachineDetailProvider provider,
+    Future<bool> Function() action,
+    String Function(Machine? after) success,
+  ) async {
+    final ok = await action();
+    if (!context.mounted) return;
+    if (settings.vibrate) {
+      ok ? HapticFeedback.mediumImpact() : HapticFeedback.heavyImpact();
+    }
+    final message = ok ? success(provider.machine) : provider.commandMessage;
+    if (message != null) showNotice(context, message, error: !ok);
+    if (ok) onDone?.call();
+  }
+
+  String _joined(Machine? m, String me) {
+    if (m == null) return 'Joined.';
+    if (m.occupant?.memberId == me) {
+      return "It's yours. Tap I'm done when you finish.";
+    }
+    final i = m.waiting.indexWhere((e) => e.memberId == me);
+    return i < 0 ? 'Joined.' : "You're #${i + 1} in line.";
+  }
+
+  Future<void> _join(
+    BuildContext context,
+    MachineDetailProvider detail,
     MemberProvider member,
-    Machine machine,
-  ) {
-    if (member.status == MemberStatus.loading) {
-      return const Center(heightFactor: 1, child: CircularProgressIndicator());
+  ) async {
+    final identity = member.identity;
+    if (identity == null) return;
+    if (identity.displayName == null) {
+      final saved = await showDialog<bool>(
+        context: context,
+        builder: (_) => ChangeNotifierProvider.value(
+          value: member,
+          child: const _NameDialog(),
+        ),
+      );
+      if (saved != true || !context.mounted || member.identity == null) return;
+    }
+    final me = member.identity!;
+    await _run(
+      context,
+      detail,
+      () => detail.join(me),
+      (m) => _joined(m, me.memberId),
+    );
+  }
+
+  Future<void> _leave(
+    BuildContext context,
+    MachineDetailProvider provider,
+    String memberId,
+    String entryId,
+    int position,
+  ) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Leave the queue?'),
+        content: Text(
+          "You'll lose your place (#$position). Joining again puts you at the "
+          'back.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Stay'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Plates.of(context).red,
+              foregroundColor: Plates.of(context).onRed,
+              minimumSize: const Size(0, 48),
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Leave queue'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !context.mounted) return;
+    await _run(
+      context,
+      provider,
+      () => provider.leave(memberId, entryId),
+      (_) => 'You left the queue.',
+    );
+  }
+
+  /// Which of the action layouts is showing; a change crossfades.
+  static String _layout(MachineDetailProvider d, MemberProvider m) {
+    final machine = d.machine;
+    final me = m.identity?.memberId;
+    if (machine == null || m.status == MemberStatus.loading) return 'load';
+    if (m.status == MemberStatus.error || me == null) return 'error';
+    if (machine.occupant?.memberId == me) return 'on-it';
+    if (machine.waiting.any((e) => e.memberId == me)) return 'waiting';
+    return 'join';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final layout = _layout(
+      context.watch<MachineDetailProvider>(),
+      context.watch<MemberProvider>(),
+    );
+    return AnimatedSize(
+      duration: motion(context, 220),
+      curve: easeOut,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: motion(context, 220),
+        switchInCurve: easeOut,
+        transitionBuilder: (child, a) => FadeTransition(
+          opacity: a,
+          child: ScaleTransition(
+            scale: Tween(begin: 0.96, end: 1.0).animate(a),
+            child: child,
+          ),
+        ),
+        child: KeyedSubtree(key: ValueKey(layout), child: _content(context)),
+      ),
+    );
+  }
+
+  Widget _content(BuildContext context) {
+    final provider = context.watch<MachineDetailProvider>();
+    final member = context.watch<MemberProvider>();
+    final machine = provider.machine;
+    final t = Theme.of(context);
+    final p = Plates.of(context);
+    if (machine == null || member.status == MemberStatus.loading) {
+      return const Skeleton(child: Bone(height: 56, radius: 99));
     }
     if (member.status == MemberStatus.error || member.identity == null) {
-      return OutlinedButton(
+      return OutlinedButton.icon(
         onPressed: member.load,
-        child: const Text('Retry member profile'),
+        icon: const Glyph(DorakGlyph.refresh, size: 20),
+        label: const Text('Retry member profile'),
       );
     }
     final identity = member.identity!;
     final pending = provider.commandStatus == CommandStatus.pending;
+    Widget busy(String label) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox.square(
+          dimension: 18,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.5,
+            color: t.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Text(label),
+      ],
+    );
+
     if (machine.occupant?.memberId == identity.memberId) {
-      return FilledButton.icon(
-        icon: const Icon(Icons.check),
-        label: const Text("I'm done"),
-        onPressed: pending
-            ? null
-            : () => _runCommand(
-                context,
-                provider,
-                () =>
-                    provider.done(identity.memberId, machine.occupant!.turnId),
-              ),
+      final next = machine.waiting.isEmpty ? null : machine.waiting.first;
+      return _wide(
+        FilledButton.icon(
+          icon: pending ? null : const Glyph(DorakGlyph.check, size: 22),
+          label: pending ? busy('Finishing…') : const Text("I'm done"),
+          onPressed: pending
+              ? null
+              : () => _run(
+                  context,
+                  provider,
+                  () => provider.done(
+                    identity.memberId,
+                    machine.occupant!.turnId,
+                  ),
+                  (_) => next == null
+                      ? 'Turn finished. The machine is free.'
+                      : 'Turn finished. ${next.displayName} is up.',
+                ),
+        ),
       );
     }
     final position = machine.waiting.indexWhere(
-      (entry) => entry.memberId == identity.memberId,
+      (e) => e.memberId == identity.memberId,
     );
     if (position >= 0) {
       return Row(
         children: [
+          Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: p.blue, shape: BoxShape.circle),
+            child: Text('${position + 1}', style: stamp(24, color: p.onBlue)),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Text(
               'You are #${position + 1} · ${formatEstimatedWait(estimateWaitSeconds(machine, memberId: identity.memberId))}',
-              style: const TextStyle(fontWeight: FontWeight.w700),
+              style: t.textTheme.titleMedium,
             ),
           ),
+          const SizedBox(width: 8),
           OutlinedButton(
             onPressed: pending
                 ? null
-                : () => _runCommand(
+                : () => _leave(
                     context,
                     provider,
-                    () => provider.leave(
-                      identity.memberId,
-                      machine.waiting[position].entryId,
-                    ),
+                    identity.memberId,
+                    machine.waiting[position].entryId,
+                    position + 1,
                   ),
-            child: const Text('Leave'),
+            child: pending ? busy('Leaving…') : const Text('Leave'),
           ),
         ],
       );
     }
     final free = machine.status == MachineStatus.free;
-    return FilledButton.icon(
-      icon: Icon(free ? Icons.play_arrow : Icons.group_add),
-      label: Text(
-        identity.displayName == null
-            ? 'Set name to join'
-            : free
-            ? 'Start now'
-            : 'Join queue · ${formatEstimatedWait(estimateWaitSeconds(machine))}',
+    return _wide(
+      FilledButton.icon(
+        icon: pending
+            ? null
+            : Glyph(
+                identity.displayName == null
+                    ? DorakGlyph.person
+                    : free
+                    ? DorakGlyph.play
+                    : DorakGlyph.personPlus,
+                size: 22,
+              ),
+        label: pending
+            ? busy(free ? 'Starting…' : 'Joining…')
+            : Text(
+                identity.displayName == null
+                    ? 'Set name to join'
+                    : free
+                    ? 'Start now'
+                    : 'Join queue · ${formatEstimatedWait(estimateWaitSeconds(machine))}',
+              ),
+        onPressed: pending ? null : () => _join(context, provider, member),
       ),
-      onPressed: pending ? null : () => _joinOrName(context, provider, member),
     );
   }
+
+  static Widget _wide(Widget button) => Pressable(
+    onTap: null,
+    child: SizedBox(width: double.infinity, child: button),
+  );
 }
 
 class _ReadFeedback extends StatelessWidget {
-  const _ReadFeedback({required this.message, required this.retry});
+  const _ReadFeedback({
+    required this.title,
+    required this.message,
+    required this.retry,
+  });
+  final String title;
   final String message;
   final VoidCallback retry;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(message),
-        const SizedBox(height: 12),
-        OutlinedButton(onPressed: retry, child: const Text('Retry')),
-        const SizedBox(height: 8),
-        TextButton(
-          onPressed: () => Navigator.maybePop(context),
-          child: const Text('Back'),
-        ),
-      ],
+  Widget build(BuildContext context) => FeedbackView(
+    glyph: DorakGlyph.alert,
+    tone: Plates.of(context).redInk,
+    title: title,
+    message: message,
+    action: FilledButton.icon(
+      onPressed: retry,
+      icon: const Glyph(DorakGlyph.refresh, size: 20),
+      label: const Text('Retry'),
+    ),
+    secondary: TextButton(
+      onPressed: () => Navigator.maybePop(context),
+      child: const Text('Back'),
     ),
   );
 }
 
-class _NowCard extends StatelessWidget {
-  const _NowCard({required this.machine});
+class _Hero extends StatelessWidget {
+  const _Hero({required this.machine});
   final Machine machine;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = statusColor(context, machine.status);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 28,
-              backgroundColor: color.withValues(alpha: 0.15),
-              child: Icon(Icons.fitness_center, size: 30, color: color),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    final t = Theme.of(context);
+    final c = Plates.of(context).status(machine.status);
+    return Row(
+      children: [
+        AnimatedContainer(
+          duration: motion(context, 240),
+          curve: easeOut,
+          width: 68,
+          height: 68,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: c.fill, shape: BoxShape.circle),
+          child: Glyph(equipmentGlyph(machine), size: 34, color: c.on),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(machine.name, style: t.textTheme.headlineSmall),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   StatusBadge(status: machine.status),
-                  const SizedBox(height: 6),
+                  CodeStamp(machine.id),
                   Text(
-                    machine.occupant == null
-                        ? 'Nobody on it'
-                        : 'In use by ${machine.occupant!.displayName}',
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  Text(
-                    '${machine.id} · ${(machine.turnDurationSeconds + 59) ~/ 60} min per turn',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                    machine.muscleGroup,
+                    style: t.textTheme.bodySmall?.copyWith(
+                      color: t.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
               ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _NowPanel extends StatelessWidget {
+  const _NowPanel({required this.machine, required this.memberId});
+  final Machine machine;
+  final String? memberId;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final muted = t.textTheme.bodySmall?.copyWith(
+      color: t.colorScheme.onSurfaceVariant,
+    );
+    final occupant = machine.occupant;
+    final turnMin = (machine.turnDurationSeconds + 59) ~/ 60;
+    final waiting =
+        memberId != null && machine.waiting.any((e) => e.memberId == memberId);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        waiting ? 'Your wait' : 'Estimated wait',
+                        style: muted,
+                      ),
+                      const SizedBox(height: 4),
+                      WaitStamp(
+                        seconds: estimateWaitSeconds(
+                          machine,
+                          memberId: waiting ? memberId : null,
+                        ),
+                        size: 52,
+                        color: waiting ? Plates.of(context).blueInk : null,
+                      ),
+                    ],
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text('Per turn', style: muted),
+                    const SizedBox(height: 4),
+                    Text('$turnMin MIN', style: stamp(24)),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            PlateSleeve(
+              machine: machine,
+              memberId: memberId,
+              large: true,
+              maxPlates: 8,
+            ),
+            const SizedBox(height: 14),
+            Text(
+              occupant == null
+                  ? 'Nobody on it. Start now and it is yours.'
+                  : occupant.memberId == memberId
+                  ? "You're on it."
+                  : 'In use by ${occupant.displayName}',
+              style: t.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Counts full turns; time already spent on the current turn '
+              'is not subtracted.',
+              style: muted,
             ),
           ],
         ),
       ),
     );
   }
-}
-
-class _TurnInfo extends StatelessWidget {
-  const _TurnInfo({required this.machine});
-  final Machine machine;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Estimated wait',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          Text(formatEstimatedWait(estimateWaitSeconds(machine))),
-          const SizedBox(height: 4),
-          const Text(
-            'Estimate uses full turns; elapsed turn time is not included.',
-          ),
-        ],
-      ),
-    ),
-  );
 }
 
 class _QueueList extends StatelessWidget {
@@ -363,59 +603,132 @@ class _QueueList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final t = Theme.of(context);
+    final p = Plates.of(context);
+    final occupant = machine.occupant;
+    Widget disc(Color fill, Widget child) => Container(
+      width: 40,
+      height: 40,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
+      child: child,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Queue (${machine.waiting.length})',
-          style: theme.textTheme.titleLarge,
+        Row(
+          children: [
+            Text('Queue', style: t.textTheme.titleLarge),
+            const SizedBox(width: 10),
+            Text(
+              '${machine.waiting.length}',
+              style: stamp(26, color: p.redInk),
+            ),
+          ],
         ),
         const SizedBox(height: 8),
+        if (occupant != null)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: disc(
+              occupant.memberId == memberId ? p.blue : p.yellow,
+              Glyph(
+                DorakGlyph.play,
+                size: 18,
+                color: occupant.memberId == memberId ? p.onBlue : p.onYellow,
+              ),
+            ),
+            title: Text(
+              occupant.memberId == memberId ? 'You' : occupant.displayName,
+            ),
+            subtitle: const Text('On it now'),
+          ),
         if (machine.waiting.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Text(
-              'No one waiting.',
-              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+              occupant == null
+                  ? 'No one waiting.'
+                  : "No one waiting. Join and you're next.",
+              style: t.textTheme.bodyMedium?.copyWith(
+                color: t.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
-        for (var index = 0; index < machine.waiting.length; index++)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: CircleAvatar(
-              backgroundColor: machine.waiting[index].memberId == memberId
-                  ? brandGreen
-                  : theme.colorScheme.surfaceContainerHighest,
-              foregroundColor: machine.waiting[index].memberId == memberId
-                  ? brandBlack
-                  : null,
-              child: Text('${index + 1}'),
-            ),
-            title: Text(
-              machine.waiting[index].memberId == memberId
-                  ? 'You'
-                  : machine.waiting[index].displayName,
-              style: TextStyle(
-                fontWeight: machine.waiting[index].memberId == memberId
-                    ? FontWeight.w800
-                    : FontWeight.w500,
-              ),
-            ),
-            trailing: Text(
-              formatEstimatedWait(
-                estimateWaitSeconds(
-                  machine,
-                  memberId: machine.waiting[index].memberId,
+        for (var i = 0; i < machine.waiting.length; i++)
+          Builder(
+            builder: (context) {
+              final e = machine.waiting[i];
+              final you = e.memberId == memberId;
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: disc(
+                  you ? p.blue : p.red.withValues(alpha: 0.14),
+                  Text(
+                    '${i + 1}',
+                    style: stamp(22, color: you ? p.onBlue : p.redInk),
+                  ),
                 ),
-              ),
-            ),
+                title: Text(
+                  you ? 'You' : e.displayName,
+                  style: you
+                      ? t.listTileTheme.titleTextStyle?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        )
+                      : null,
+                ),
+                trailing: Text(
+                  formatEstimatedWait(
+                    estimateWaitSeconds(machine, memberId: e.memberId),
+                  ),
+                  style: archivo(15, FontWeight.w700, tabular: true),
+                ),
+              );
+            },
           ),
       ],
     );
   }
 }
 
+class _DetailSkeleton extends StatelessWidget {
+  const _DetailSkeleton();
+  @override
+  Widget build(BuildContext context) => const Skeleton(
+    child: Padding(
+      padding: EdgeInsets.fromLTRB(20, 4, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Bone(width: 68, height: 68, radius: 99),
+              SizedBox(width: 16),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Bone(width: 160, height: 22),
+                  SizedBox(height: 10),
+                  Bone(width: 120, height: 18, radius: 99),
+                ],
+              ),
+            ],
+          ),
+          SizedBox(height: 20),
+          Bone(height: 230, radius: 20),
+          SizedBox(height: 28),
+          Bone(width: 100, height: 20),
+          SizedBox(height: 16),
+          Bone(height: 44),
+          SizedBox(height: 12),
+          Bone(height: 44),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Asks for the queue name inline; saves it and pops `true` on success.
 class _NameDialog extends StatefulWidget {
   const _NameDialog();
 
@@ -425,6 +738,8 @@ class _NameDialog extends StatefulWidget {
 
 class _NameDialogState extends State<_NameDialog> {
   final _controller = TextEditingController();
+  String? _error;
+  bool _saving = false;
 
   @override
   void dispose() {
@@ -432,24 +747,67 @@ class _NameDialogState extends State<_NameDialog> {
     super.dispose();
   }
 
+  Future<void> _save() async {
+    try {
+      MemberIdentityService.validateDisplayName(_controller.text);
+    } on FormatException {
+      setState(() => _error = 'Enter a name with 1–40 characters.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await context.read<MemberProvider>().saveDisplayName(_controller.text);
+      if (mounted) Navigator.pop(context, true);
+    } on Object {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = 'Could not save your name. Try again.';
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Your display name'),
-    content: TextField(
-      controller: _controller,
-      autofocus: true,
-      maxLength: 40,
-      textCapitalization: TextCapitalization.words,
-      decoration: const InputDecoration(hintText: 'Name shown in the queue'),
+    title: const Text('Your name in the queue'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Others see this name when you are on a machine or waiting.',
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _controller,
+          autofocus: true,
+          maxLength: 40,
+          enabled: !_saving,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _save(),
+          decoration: InputDecoration(
+            labelText: 'Display name',
+            errorText: _error,
+          ),
+        ),
+      ],
     ),
     actions: [
       TextButton(
-        onPressed: () => Navigator.pop(context),
+        onPressed: _saving ? null : () => Navigator.pop(context, false),
         child: const Text('Cancel'),
       ),
       FilledButton(
-        onPressed: () => Navigator.pop(context, _controller.text),
-        child: const Text('Save and join'),
+        style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+        onPressed: _saving ? null : _save,
+        child: Text(_saving ? 'Saving…' : 'Save and join'),
       ),
     ],
   );

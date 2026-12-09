@@ -64,33 +64,64 @@ void main() {
     ),
   );
 
-  testWidgets('valid scanned QR opens matching detail once', (tester) async {
+  testWidgets('valid QR opens one preview sheet, then details', (tester) async {
+    await member.load();
     await tester.pumpWidget(app());
     scan('dorak:machine:DRK-01');
     scan('dorak:machine:DRK-01');
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
-    expect(find.byType(MachineDetailScreen), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(MachinePreviewSheet), findsOneWidget);
     machines.emitOne('DRK-01');
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Bench Press'), findsWidgets);
+    expect(find.text('Set name to join'), findsOneWidget);
+    // Detections are ignored while the sheet is open.
     scan('dorak:machine:DRK-01');
     await tester.pump();
+    expect(find.byType(MachinePreviewSheet), findsOneWidget);
+    await tester.ensureVisible(find.text('Open details'));
+    await tester.pump();
+    await tester.tap(find.text('Open details'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.byType(MachineDetailScreen), findsOneWidget);
   });
 
-  testWidgets('malformed and unknown QR show feedback without navigation', (
+  testWidgets('wrong QR shows one error card and is not rescanned in a loop', (
     tester,
   ) async {
     await tester.pumpWidget(app());
-    scan('other:machine:DRK-01');
+    scan('https://example.com/menu');
     await tester.pump();
-    expect(find.text('Invalid machine QR or code.'), findsOneWidget);
-    expect(find.byType(MachineDetailScreen), findsNothing);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Not a Dorak code'), findsOneWidget);
+    expect(
+      find.textContaining("isn't a Dorak machine sticker"),
+      findsOneWidget,
+    );
+    expect(find.byType(MachinePreviewSheet), findsNothing);
+    // The same sticker still in view is ignored while the error shows...
+    scan('https://example.com/menu');
+    await tester.pump();
+    expect(find.text('Not a Dorak code'), findsOneWidget);
+    await tester.tap(find.text('Scan again'));
+    await tester.pump(const Duration(milliseconds: 300));
+    // ...and right after "Scan again", so it cannot flash back instantly.
+    scan('https://example.com/menu');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Not a Dorak code'), findsNothing);
+    expect(find.text('Align the QR code inside the frame'), findsOneWidget);
+    // A different code is read immediately.
     scan('dorak:machine:MISSING');
     await tester.pump();
-    expect(find.text('No machine with code MISSING.'), findsOneWidget);
-    expect(find.byType(MachineDetailScreen), findsNothing);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Machine not found'), findsOneWidget);
+    expect(
+      find.text('No machine with code MISSING at this gym.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('camera permission and scanner errors show feedback', (
@@ -110,19 +141,29 @@ void main() {
     expect(find.byType(MachineDetailScreen), findsNothing);
   });
 
-  testWidgets('manual code uses repository and opens detail', (tester) async {
+  testWidgets('typed code validates inline and opens the preview', (
+    tester,
+  ) async {
     await tester.pumpWidget(app());
-    await tester.scrollUntilVisible(find.text('Open machine'), 200);
+    await tester.tap(find.text('Enter code instead'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Open machine'));
     await tester.pump();
     expect(
       find.text('Enter the code printed under the QR sticker'),
       findsOneWidget,
     );
+    await tester.enterText(find.byType(TextFormField), 'DRK 01');
+    await tester.tap(find.text('Open machine'));
+    await tester.pump();
+    expect(
+      find.text('Machine codes look like DRK-05, with no spaces.'),
+      findsOneWidget,
+    );
     await tester.enterText(find.byType(TextFormField), ' drk-01 ');
     await tester.tap(find.text('Open machine'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
-    expect(find.byType(MachineDetailScreen), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(find.byType(MachinePreviewSheet), findsOneWidget);
   });
 }

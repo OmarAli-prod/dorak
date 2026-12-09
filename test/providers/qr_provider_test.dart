@@ -56,16 +56,19 @@ void main() {
 
   test('malformed QR never queries repository', () async {
     expect(await qr.resolvePayload('DRK-01'), isNull);
-    expect(qr.errorMessage, contains('Invalid'));
+    expect(qr.error, QrError.notDorak);
+    expect(qr.errorMessage, contains("isn't a Dorak machine sticker"));
     expect(repo.calls, 0);
   });
 
   test('unknown machine and backend failure show distinct feedback', () async {
     expect(await qr.resolvePayload('dorak:machine:MISSING'), isNull);
+    expect(qr.error, QrError.notFound);
     expect(qr.errorMessage, contains('No machine'));
     repo.error = StateError('permission denied');
     expect(await qr.resolvePayload('dorak:machine:DRK-01'), isNull);
-    expect(qr.errorMessage, contains('Could not look up'));
+    expect(qr.error, QrError.network);
+    expect(qr.errorMessage, contains("Couldn't reach Dorak"));
   });
 
   test('concurrent callbacks make one lookup', () async {

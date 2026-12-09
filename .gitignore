@@ -50,3 +50,12 @@ app.*.map.json
 
 # Per-developer Firebase dart defines
 firebase.local.json
+
+# Design review screenshots and decision-page state (regenerated from the web demo)
+/.impeccable/review/
+/.impeccable/mocks/
+/.impeccable/questions/
+
+# Flutter's default placeholder web icons; web/ only hosts the UI demo
+/web/favicon.png
+/web/icons/

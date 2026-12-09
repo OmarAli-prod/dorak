@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../data/mock_data.dart';
+import '../providers/machine_list_provider.dart';
+import '../providers/read_status.dart';
 import '../settings.dart';
 import '../theme.dart';
+import '../ui/glyphs.dart';
+import '../ui/kit.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -11,14 +15,8 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     Widget section(String title) => Padding(
-      padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
-      child: Text(
-        title.toUpperCase(),
-        style: t.textTheme.labelMedium?.copyWith(
-          color: t.colorScheme.onSurfaceVariant,
-          letterSpacing: 1,
-        ),
-      ),
+      padding: const EdgeInsets.fromLTRB(4, 28, 4, 10),
+      child: Text(title, style: t.textTheme.titleMedium),
     );
 
     return ListenableBuilder(
@@ -28,51 +26,47 @@ class SettingsScreen extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 640),
             child: ListView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
               children: [
                 Text('Settings', style: t.textTheme.headlineMedium),
                 section('Appearance'),
-                SegmentedButton<ThemeMode>(
-                  segments: const [
-                    ButtonSegment(
-                      value: ThemeMode.system,
-                      label: Text('System'),
-                      icon: Icon(Icons.brightness_auto),
-                    ),
-                    ButtonSegment(
-                      value: ThemeMode.light,
-                      label: Text('Light'),
-                      icon: Icon(Icons.light_mode),
-                    ),
-                    ButtonSegment(
-                      value: ThemeMode.dark,
-                      label: Text('Dark'),
-                      icon: Icon(Icons.dark_mode),
-                    ),
-                  ],
-                  selected: {settings.themeMode},
-                  onSelectionChanged: (s) => settings.setThemeMode(s.first),
-                ),
-                section('Notifications'),
+                const _LookPicker(),
+                section('Alerts'),
                 Card(
                   child: Column(
                     children: [
                       SwitchListTile(
+                        secondary: const Glyph(DorakGlyph.bell),
                         title: const Text('Turn alerts'),
                         subtitle: const Text(
-                          'When it is your turn on a machine',
+                          'When it is your turn. Coming in a later update.',
                         ),
-                        value: settings.turnAlerts,
-                        onChanged: settings.setTurnAlerts,
+                        value: false,
+                        onChanged: null,
+                      ),
+                      Divider(
+                        height: 1,
+                        indent: 72,
+                        color: Plates.of(context).hairline,
                       ),
                       SwitchListTile(
+                        secondary: const Glyph(DorakGlyph.plate),
                         title: const Text('Queue updates'),
-                        subtitle: const Text('When you move up in a queue'),
-                        value: settings.queueUpdates,
-                        onChanged: settings.setQueueUpdates,
+                        subtitle: const Text(
+                          'When you move up. Coming in a later update.',
+                        ),
+                        value: false,
+                        onChanged: null,
+                      ),
+                      Divider(
+                        height: 1,
+                        indent: 72,
+                        color: Plates.of(context).hairline,
                       ),
                       SwitchListTile(
+                        secondary: const Glyph(DorakGlyph.check),
                         title: const Text('Vibrate'),
+                        subtitle: const Text('On scans and queue actions'),
                         value: settings.vibrate,
                         onChanged: settings.setVibrate,
                       ),
@@ -80,28 +74,15 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
                 section('Favourite machines'),
-                Card(
-                  child: Column(
-                    children: [
-                      for (final m in machines)
-                        CheckboxListTile(
-                          secondary: Icon(m.icon),
-                          title: Text(m.name),
-                          subtitle: Text(m.muscleGroup),
-                          value: settings.favourites.contains(m.id),
-                          activeColor: brandGreen,
-                          checkColor: brandBlack,
-                          onChanged: (_) => settings.toggleFavourite(m.id),
-                        ),
-                    ],
-                  ),
-                ),
+                const _Favourites(),
                 section('About'),
                 const Card(
                   child: ListTile(
-                    leading: Icon(Icons.info_outline),
+                    leading: Glyph(DorakGlyph.info),
                     title: Text('Dorak (دورك)'),
-                    subtitle: Text('Version 1.0.0 · gym queue app'),
+                    subtitle: Text(
+                      'Version 1.0.0. Live queues for gym machines.',
+                    ),
                   ),
                 ),
               ],
@@ -109,6 +90,188 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Favourites from the live machine list, not a hard-coded catalog.
+class _Favourites extends StatelessWidget {
+  const _Favourites();
+
+  @override
+  Widget build(BuildContext context) {
+    final list = context.watch<MachineListProvider>();
+    return switch (list.status) {
+      ReadStatus.loading => const Skeleton(
+        child: Bone(height: 180, radius: 20),
+      ),
+      ReadStatus.error => Card(
+        child: ListTile(
+          leading: Glyph(DorakGlyph.alert, color: Plates.of(context).redInk),
+          title: const Text('Could not load machines.'),
+          trailing: TextButton(
+            onPressed: list.retry,
+            child: const Text('Retry'),
+          ),
+        ),
+      ),
+      ReadStatus.empty => const Card(
+        child: ListTile(
+          leading: Glyph(DorakGlyph.plate),
+          title: Text('No machines at this gym yet.'),
+        ),
+      ),
+      ReadStatus.ready => Card(
+        child: Column(
+          children: [
+            for (final m in list.machines)
+              CheckboxListTile(
+                secondary: Glyph(equipmentGlyph(m)),
+                title: Text(m.name),
+                subtitle: Text('${m.muscleGroup}, ${m.id}'),
+                value: settings.favourites.contains(m.id),
+                onChanged: (_) => settings.toggleFavourite(m.id),
+              ),
+          ],
+        ),
+      ),
+    };
+  }
+}
+
+enum _Look { system, light, dark, amoled }
+
+/// Theme choice as four tiles that preview their own ground and plates.
+class _LookPicker extends StatelessWidget {
+  const _LookPicker();
+
+  static const _swatch = {
+    _Look.light: (ground: Color(0xFFF2F3EE), card: Color(0xFFFAFAF7)),
+    _Look.dark: (ground: Color(0xFF121412), card: Color(0xFF232723)),
+    _Look.amoled: (ground: Color(0xFF000000), card: Color(0xFF151715)),
+  };
+
+  _Look get _current => switch (settings.themeMode) {
+    ThemeMode.system => _Look.system,
+    ThemeMode.light => _Look.light,
+    ThemeMode.dark => settings.amoled ? _Look.amoled : _Look.dark,
+  };
+
+  void _pick(_Look look) => switch (look) {
+    _Look.system => settings.setThemeMode(ThemeMode.system),
+    _Look.light => settings.setThemeMode(ThemeMode.light),
+    _Look.dark => settings.setThemeMode(ThemeMode.dark),
+    _Look.amoled => settings.setThemeMode(ThemeMode.dark, amoled: true),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final p = Plates.of(context);
+    Widget preview(_Look look) {
+      Widget half(Color ground, Color card) => Expanded(
+        child: ColoredBox(
+          color: ground,
+          child: Padding(
+            padding: const EdgeInsets.all(7),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: card,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(5),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final (c, h) in [
+                      (p.yellow, 18.0),
+                      (p.red, 14.0),
+                      (p.blue, 14.0),
+                    ]) ...[
+                      Container(
+                        width: 5,
+                        height: h,
+                        decoration: BoxDecoration(
+                          color: c,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      const SizedBox(width: 2.5),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      if (look == _Look.system) {
+        final l = _swatch[_Look.light]!, d = _swatch[_Look.dark]!;
+        return Row(children: [half(l.ground, l.card), half(d.ground, d.card)]);
+      }
+      final sw = _swatch[look]!;
+      return Row(children: [half(sw.ground, sw.card)]);
+    }
+
+    final current = _current;
+    return Row(
+      children: [
+        for (final (look, label) in const [
+          (_Look.system, 'System'),
+          (_Look.light, 'Light'),
+          (_Look.dark, 'Dark'),
+          (_Look.amoled, 'AMOLED'),
+        ]) ...[
+          Expanded(
+            child: Semantics(
+              button: true,
+              selected: current == look,
+              label: '$label theme',
+              excludeSemantics: true,
+              child: Pressable(
+                onTap: () => _pick(look),
+                child: GestureDetector(
+                  onTap: () => _pick(look),
+                  child: Column(
+                    children: [
+                      AnimatedContainer(
+                        duration: motion(context, 180),
+                        curve: easeOut,
+                        height: 64,
+                        clipBehavior: Clip.antiAlias,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: current == look
+                                ? t.colorScheme.onSurface
+                                : p.hairline,
+                            width: current == look ? 2.5 : 1,
+                          ),
+                        ),
+                        child: preview(look),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        label,
+                        style: t.textTheme.labelMedium?.copyWith(
+                          fontWeight: current == look
+                              ? FontWeight.w800
+                              : FontWeight.w600,
+                          color: current == look
+                              ? t.colorScheme.onSurface
+                              : t.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (look != _Look.amoled) const SizedBox(width: 10),
+        ],
+      ],
     );
   }
 }

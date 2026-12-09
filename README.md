@@ -319,10 +319,12 @@ flutter run -t tool/ui_live_probe.dart -d emulator-5554 \
 Use a machine intended for development testing. Confirm the dashboard loads,
 filter by muscle group, open the machine, Join, then Leave or Done as appropriate.
 The probe is development-only; it does not add a user login flow or roles.
-The current rules grant `machines` access only to the dedicated test account,
-so normal `lib/main.dart` startup without that account shows a read error. A
-reviewed access arrangement is still needed before using the normal app as a
-standalone live client. Do not make Firestore publicly writable.
+Normal `lib/main.dart` startup signs in anonymously (Firebase Auth Anonymous
+provider enabled on 2026-12-09). Deployed rules let any signed-in client read
+`machines` and update only `occupant`, `waiting` and `updatedAt`; create stays
+with the dedicated test account and delete is denied. Anyone holding the app's
+public API key can sign in anonymously, so treat queue data as untrusted until
+real accounts are added. Never allow unauthenticated writes.
 
 For QR-01 manual verification, use a physical Android device with the same
 development account and grant camera access. Display an externally generated
