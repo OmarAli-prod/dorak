@@ -1,0 +1,19 @@
+// Review and merge into the deployed machines rule. Signed-in clients may
+// change queue state and the out-of-order flag; nothing else.
+// occupant.claimed (no-show handling) lives inside occupant, so it needs no
+// rule of its own.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /machines/{machineId} {
+      allow read: if request.auth != null;
+      allow update: if request.auth != null
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['occupant', 'waiting', 'updatedAt', 'outOfOrder'])
+        && (!('outOfOrder' in request.resource.data)
+             || request.resource.data.outOfOrder == true);
+      // create stays with the dedicated development account; see README.
+      allow delete: if false;
+    }
+  }
+}

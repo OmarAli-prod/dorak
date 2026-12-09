@@ -3,10 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../main.dart' show standings;
+import '../domain/done_queue.dart';
+import '../domain/leave_queue.dart';
 import '../models/machine.dart';
 import '../providers/machine_list_provider.dart';
 import '../providers/member_provider.dart';
 import '../providers/read_status.dart';
+import '../repositories/queue_repository.dart';
 import '../services/activity_log.dart';
 import '../services/member_identity_service.dart';
 import '../services/push_service.dart';
@@ -358,6 +361,7 @@ class _LinesView extends StatelessWidget {
       );
     }
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final line in lines.items) ...[
           // Each card runs the machine's own live commands, so "I'm done"
@@ -369,9 +373,91 @@ class _LinesView extends StatelessWidget {
           ),
           if (line != lines.items.last) const SizedBox(height: 10),
         ],
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () => _leaveAll(context, lines, memberId),
+          icon: const Glyph(DorakGlyph.personMinus, size: 20),
+          label: const Text("I'm leaving the gym"),
+        ),
       ],
     );
   }
+}
+
+/// Ends everything at once so a forgotten place never holds up a line:
+/// finishes or passes turns, and leaves every line.
+Future<void> _leaveAll(
+  BuildContext context,
+  _Lines lines,
+  String memberId,
+) async {
+  final on = lines.items.where((l) => l.place == 0).toList();
+  final waiting = lines.items.length - on.length;
+  final parts = [
+    if (on.isNotEmpty)
+      'finish your turn on ${on.map((l) => l.machine.name).join(' and ')}',
+    if (waiting > 0) 'leave $waiting ${waiting == 1 ? 'line' : 'lines'}',
+  ];
+  final sure = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Leaving the gym?'),
+      content: Text(
+        'This will ${parts.join(' and ')}, so nobody waits for you.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Stay'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: Plates.of(context).red,
+            foregroundColor: Plates.of(context).onRed,
+            minimumSize: const Size(0, 48),
+          ),
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Leave everything'),
+        ),
+      ],
+    ),
+  );
+  if (sure != true || !context.mounted) return;
+  final repo = context.read<QueueRepository>();
+  final done = DoneQueue(repo);
+  final leave = LeaveQueue(repo);
+  var failed = 0;
+  for (final (:machine, :place) in lines.items) {
+    try {
+      if (place == 0) {
+        final turn = machine.occupant!;
+        await done.done(machine.id, memberId, turn.turnId);
+        // Only a claimed turn was actually used.
+        if (turn.claimed) {
+          activity.record(
+            machineId: machine.id,
+            machineName: machine.name,
+            start: turn.startedAt,
+            end: DateTime.now(),
+          );
+        }
+      } else {
+        final entry = machine.waiting[place - 1];
+        await leave.leave(machine.id, memberId, entry.entryId);
+      }
+    } on Object {
+      failed++;
+    }
+  }
+  if (!context.mounted) return;
+  if (settings.vibrate) HapticFeedback.mediumImpact();
+  showNotice(
+    context,
+    failed == 0
+        ? "You're out of every line. See you next time."
+        : "Couldn't leave $failed. Check your connection and try again.",
+    error: failed > 0,
+  );
 }
 
 class _LineCard extends StatelessWidget {

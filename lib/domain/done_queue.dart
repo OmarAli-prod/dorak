@@ -31,6 +31,8 @@ Machine doneMachine(
       displayName: first.displayName,
       turnId: nextTurnId,
       startedAt: at,
+      // They may not be at the machine yet: the turn waits for "I'm here".
+      claimed: false,
     ),
     waiting: current.waiting.skip(1).toList(),
   );

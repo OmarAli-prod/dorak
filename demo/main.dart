@@ -7,7 +7,7 @@
 //   state=loading|error|empty   dashboard read state
 //   tab=0..3                start tab
 //   offline=1               show the offline banner
-//   scene=scan-wrong|scan-unknown|scan-ok|detail|detail-waiting|join|live|detail-live|profile
+//   scene=scan-wrong|scan-unknown|scan-ok|detail|detail-waiting|join|live|detail-live|profile|splash
 import 'dart:async';
 
 import 'package:dorak/main.dart';
@@ -24,6 +24,7 @@ import 'package:dorak/screens/machine_detail_screen.dart';
 import 'package:dorak/services/activity_log.dart';
 import 'package:dorak/services/member_identity_service.dart';
 import 'package:dorak/settings.dart';
+import 'package:dorak/ui/splash.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show timeDilation;
 import 'package:provider/provider.dart';
@@ -89,7 +90,7 @@ List<Machine> seed({bool meWaiting = false, bool meOn = false}) => [
   ),
   _m('DRK-06', 'Leg Press', 'Legs', 360),
   _m('DRK-07', 'Shoulder Press', 'Shoulders', 300, on: _on('l', 'Laila')),
-  _m('DRK-08', 'Cable Station', 'Arms', 300),
+  _m('DRK-08', 'Cable Station', 'Arms', 300).withOutOfOrder(true),
   _m(
     'DRK-09',
     'Treadmill 1',
@@ -269,6 +270,17 @@ Future<void> main() async {
           : scene == 'profile'
           ? 3
           : 0);
+
+  if (scene == 'splash') {
+    // The cold-start intro on its own; reload the page to replay.
+    runApp(
+      const Directionality(
+        textDirection: TextDirection.ltr,
+        child: SplashIntro(),
+      ),
+    );
+    return;
+  }
 
   // Simulated Android status bar (24dp) and gesture bar (16dp) insets.
   const insets = EdgeInsets.only(top: 24, bottom: 16);

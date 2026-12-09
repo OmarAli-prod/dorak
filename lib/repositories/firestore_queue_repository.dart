@@ -63,13 +63,20 @@ final class FirestoreMachineTransactionStore
       final occupant = next.occupant?.toMap();
       // A new turn is stamped with server time, so wait countdowns never
       // depend on the clock of the phone that started it.
+      // A new or newly claimed turn is stamped with server time, so wait
+      // countdowns and claim windows never depend on a phone's clock.
+      final before = current.occupant;
       if (occupant != null &&
-          next.occupant!.turnId != current.occupant?.turnId) {
+          (next.occupant!.turnId != before?.turnId ||
+              (next.occupant!.claimed && !(before?.claimed ?? true)))) {
         occupant['startedAt'] = FieldValue.serverTimestamp();
       }
       transaction.update(document, {
         ...next.toMap(),
         'occupant': occupant,
+        // toMap omits outOfOrder when false; clearing must delete it.
+        if (current.outOfOrder && !next.outOfOrder)
+          'outOfOrder': FieldValue.delete(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
     });

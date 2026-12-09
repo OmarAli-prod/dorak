@@ -20,6 +20,9 @@ function queueAlerts(before, after) {
   for (const [memberId, place] of standings(after)) {
     const prev = was.get(memberId);
     if (prev === undefined || place >= prev) continue;
+    // A turn the member took themselves (skipping a no-show) arrives
+    // claimed: no alert. Handed-over turns arrive unclaimed.
+    if (place === 0 && after.occupant.claimed !== false) continue;
     alerts.push({ memberId, place, kind: place === 0 ? 'turn' : 'moved' });
   }
   return alerts;
@@ -28,7 +31,10 @@ function queueAlerts(before, after) {
 /** Notification text; matches the in-app notices. */
 function alertText(alert, machineName) {
   if (alert.kind === 'turn') {
-    return { title: "It's your turn", body: `${machineName} is yours. Head over now.` };
+    return {
+      title: "It's your turn",
+      body: `${machineName} is yours. Open Dorak and tap I'm here within 2 min.`,
+    };
   }
   return {
     title: alert.place === 1 ? "You're next" : `You're #${alert.place}`,

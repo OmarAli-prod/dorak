@@ -92,8 +92,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
             final wait = {
               for (final m in visible) m.id: estimateWaitSeconds(m, now: now),
             };
+            // Broken machines sink to the end.
+            int rank(Machine m) => m.outOfOrder ? 1 : 0;
             visible.sort(
-              (a, b) => wait[a.id]!.compareTo(wait[b.id]!) != 0
+              (a, b) => rank(a) != rank(b)
+                  ? rank(a).compareTo(rank(b))
+                  : wait[a.id]!.compareTo(wait[b.id]!) != 0
                   ? wait[a.id]!.compareTo(wait[b.id]!)
                   : a.name.compareTo(b.name),
             );
@@ -302,6 +306,12 @@ class _Header extends StatelessWidget {
   final MachineStatus? selected;
   final ValueChanged<MachineStatus> onSelect;
 
+  static const _tiles = [
+    MachineStatus.free,
+    MachineStatus.busy,
+    MachineStatus.queued,
+  ];
+
   /// One live line: how many are free, or the shortest wait when none are.
   String _summary(BuildContext context) {
     if (!showCounts || machines.isEmpty) {
@@ -313,7 +323,9 @@ class _Header extends StatelessWidget {
           ? '1 machine free right now'
           : '$free machines free right now';
     }
-    final shortest = machines
+    final usable = machines.where((m) => !m.outOfOrder);
+    if (usable.isEmpty) return 'Every machine is out of order.';
+    final shortest = usable
         .map((m) => estimateWaitSeconds(m, now: LiveClock.of(context)))
         .reduce((a, b) => a < b ? a : b);
     return 'All in use. Shortest wait ${WaitStamp.label(shortest)}.';
@@ -355,7 +367,8 @@ class _Header extends StatelessWidget {
         if (showCounts || loading)
           Row(
             children: [
-              for (final s in MachineStatus.values) ...[
+              // Broken machines get no tile: their cards say so, greyed.
+              for (final s in _tiles) ...[
                 Expanded(
                   child: loading
                       ? const Skeleton(child: Bone(height: 96, radius: 20))
@@ -366,7 +379,7 @@ class _Header extends StatelessWidget {
                           onTap: () => onSelect(s),
                         ),
                 ),
-                if (s != MachineStatus.values.last) const SizedBox(width: 10),
+                if (s != _tiles.last) const SizedBox(width: 10),
               ],
             ],
           ),
@@ -480,7 +493,7 @@ class MachineCard extends StatelessWidget {
       if (favourite) 'favourite',
       statusLabel(machine.status),
       if (waiting > 0) '$waiting waiting',
-      WaitStamp.label(wait),
+      if (!machine.outOfOrder) WaitStamp.label(wait),
     ].join(', ');
     return Semantics(
       button: true,
@@ -548,8 +561,10 @@ class MachineCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   const Spacer(),
-                  // The one number the card is for.
-                  WaitStamp(seconds: wait, size: 30),
+                  // The one number the card is for; a broken machine has none.
+                  machine.outOfOrder
+                      ? Text('—', style: stamp(30, color: c.ink))
+                      : WaitStamp(seconds: wait, size: 30),
                   const SizedBox(height: 8),
                   PlateSleeve(machine: machine, maxPlates: 6),
                 ],

@@ -13,6 +13,9 @@ enum QueueRepositoryFailure {
   notOccupant,
   staleTurn,
   unavailable,
+  outOfOrder,
+  tooEarly,
+  notNext,
 }
 
 final class QueueRepositoryException implements Exception {

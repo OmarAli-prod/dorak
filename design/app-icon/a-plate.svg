@@ -1,0 +1,9 @@
+<!-- Concept A, "Stamped plate": the Dorak logo plate grown into the icon.
+     Ink bumper-plate ring and a stamped D on the brand green. 108-unit
+     adaptive canvas; everything sits inside the 66-unit safe circle. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <rect width="108" height="108" fill="#7CB701"/>
+  <path fill="#10130E" fill-rule="evenodd" d="M54 22a32 32 0 1 1 0 64a32 32 0 1 1 0-64zm0 5a27 27 0 1 0 0 54a27 27 0 1 0 0-54z"/>
+  <!-- Stamped D: straight stem, round bowl, condensed like the app numerals -->
+  <path fill="#10130E" fill-rule="evenodd" d="M43 38h10.5c9.4 0 15.5 6.6 15.5 16s-6.1 16-15.5 16H43a2 2 0 0 1-2-2V40a2 2 0 0 1 2-2zm7 7.5v17h3.2c4.3 0 6.8-3.2 6.8-8.5s-2.5-8.5-6.8-8.5z"/>
+</svg>

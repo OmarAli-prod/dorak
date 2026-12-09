@@ -47,6 +47,7 @@ final class MachineOccupant {
     required this.displayName,
     required this.turnId,
     required this.startedAt,
+    this.claimed = true,
   }) {
     requiredText(memberId, 'memberId');
     requiredText(displayName, 'displayName');
@@ -57,6 +58,10 @@ final class MachineOccupant {
   final String displayName;
   final String turnId;
   final DateTime startedAt;
+
+  /// False while a member promoted from the line has not yet tapped
+  /// "I'm here". [startedAt] is then when the turn was offered.
+  final bool claimed;
 
   factory MachineOccupant.fromMap(
     Map<String, dynamic> map, {
@@ -70,6 +75,8 @@ final class MachineOccupant {
       'startedAt',
       decodeTimestamp: decodeTimestamp,
     ),
+    // Documents written before claims existed have no field: claimed.
+    claimed: map['claimed'] != false,
   );
 
   Map<String, dynamic> toMap({TimestampEncoder? encodeTimestamp}) => {
@@ -77,5 +84,6 @@ final class MachineOccupant {
     'displayName': displayName,
     'turnId': turnId,
     'startedAt': encodeTimestamp?.call(startedAt) ?? startedAt,
+    if (!claimed) 'claimed': false,
   };
 }

@@ -1,7 +1,7 @@
 import 'model_fields.dart';
 import 'queue_entry.dart';
 
-enum MachineStatus { free, busy, queued }
+enum MachineStatus { free, busy, queued, outOfOrder }
 
 /// One machines/{id} document. The document ID is kept outside its field map.
 final class Machine {
@@ -13,6 +13,7 @@ final class Machine {
     required this.occupant,
     required List<QueueEntry> waiting,
     required this.updatedAt,
+    this.outOfOrder = false,
   }) : waiting = List.unmodifiable(waiting) {
     requiredText(id, 'id');
     requiredText(name, 'name');
@@ -42,6 +43,9 @@ final class Machine {
   final List<QueueEntry> waiting;
   final DateTime updatedAt;
 
+  /// Reported broken by a member. Nobody can join until someone clears it.
+  final bool outOfOrder;
+
   /// Returns a validated machine with the same catalog fields and new queue state.
   Machine withQueue({
     required MachineOccupant? occupant,
@@ -54,9 +58,24 @@ final class Machine {
     occupant: occupant,
     waiting: waiting,
     updatedAt: updatedAt,
+    outOfOrder: outOfOrder,
   );
 
-  MachineStatus get status => occupant == null
+  /// Same machine and queue, reported broken or fixed.
+  Machine withOutOfOrder(bool value) => Machine(
+    id: id,
+    name: name,
+    muscleGroup: muscleGroup,
+    turnDurationSeconds: turnDurationSeconds,
+    occupant: occupant,
+    waiting: waiting,
+    updatedAt: updatedAt,
+    outOfOrder: value,
+  );
+
+  MachineStatus get status => outOfOrder
+      ? MachineStatus.outOfOrder
+      : occupant == null
       ? MachineStatus.free
       : waiting.isEmpty
       ? MachineStatus.busy
@@ -98,6 +117,7 @@ final class Machine {
         'updatedAt',
         decodeTimestamp: decodeTimestamp,
       ),
+      outOfOrder: map['outOfOrder'] == true,
     );
   }
 
@@ -113,5 +133,8 @@ final class Machine {
         entry.toMap(encodeTimestamp: encodeTimestamp),
     ],
     'updatedAt': encodeTimestamp?.call(updatedAt) ?? updatedAt,
+    // Written only when set, so queue writes never touch this field and keep
+    // passing rules that allow only occupant, waiting and updatedAt.
+    if (outOfOrder) 'outOfOrder': true,
   };
 }

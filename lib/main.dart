@@ -14,7 +14,11 @@ import 'screens/dashboard_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/scan_screen.dart';
 import 'screens/settings_screen.dart';
+import 'domain/machine_code.dart';
+import 'screens/machine_detail_screen.dart' show openMachine;
 import 'services/activity_log.dart';
+import 'services/app_entry.dart';
+import 'services/line_notification.dart';
 import 'services/firebase_bootstrap.dart';
 import 'services/member_identity_service.dart';
 import 'services/push_service.dart';
@@ -22,6 +26,7 @@ import 'settings.dart';
 import 'theme.dart';
 import 'ui/glyphs.dart';
 import 'ui/kit.dart';
+import 'ui/splash.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -33,7 +38,11 @@ Future<void> main() async {
   // Saved theme first, so the app never flashes the wrong one.
   await settings.attach(SharedPreferencesMemberIdentityStore());
   await activity.attach(SharedPreferencesMemberIdentityStore());
+  lineNotifier = LineNotifier();
+  await lineNotifier!.init();
   runApp(const DorakBoot());
+  // After runApp: a cold start from a sticker link lands once the shell is up.
+  listenForEntries();
 }
 
 Future<void> _connect() async {
@@ -54,29 +63,47 @@ class DorakBoot extends StatefulWidget {
 
 class _DorakBootState extends State<DorakBoot> {
   late Future<void> _ready = _connect();
+  bool _introDone = false;
 
   @override
   Widget build(BuildContext context) => FutureBuilder<void>(
     future: _ready,
     builder: (context, snap) {
-      if (snap.connectionState == ConnectionState.done && !snap.hasError) {
-        return const AppProviders(child: DorakApp());
-      }
-      return _themed(
-        Scaffold(
-          body: snap.hasError
-              ? FeedbackView(
-                  glyph: DorakGlyph.alert,
-                  title: "Can't reach Dorak",
-                  message:
-                      'Check your internet connection, then try again. '
-                      'Queues need a live connection to stay fair.',
-                  action: FilledButton(
-                    onPressed: () => setState(() => _ready = _connect()),
-                    child: const Text('Try again'),
+      final connected =
+          snap.connectionState == ConnectionState.done && !snap.hasError;
+      // The intro plays to the end even when Firebase is quick, then the
+      // app fades in over it.
+      final Widget stage = connected && _introDone
+          ? const AppProviders(key: ValueKey('app'), child: DorakApp())
+          : snap.hasError
+          ? KeyedSubtree(
+              key: const ValueKey('error'),
+              child: _themed(
+                Scaffold(
+                  body: FeedbackView(
+                    glyph: DorakGlyph.alert,
+                    title: "Can't reach Dorak",
+                    message:
+                        'Check your internet connection, then try again. '
+                        'Queues need a live connection to stay fair.',
+                    action: FilledButton(
+                      onPressed: () => setState(() => _ready = _connect()),
+                      child: const Text('Try again'),
+                    ),
                   ),
-                )
-              : const Center(child: Logo(size: 64)),
+                ),
+              ),
+            )
+          : SplashIntro(
+              key: const ValueKey('splash'),
+              onDone: () => setState(() => _introDone = true),
+            );
+      return Directionality(
+        textDirection: TextDirection.ltr,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 260),
+          switchInCurve: easeOut,
+          child: stage,
         ),
       );
     },
@@ -131,6 +158,54 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   late int _index = widget.initialIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    requestedTab.addListener(_openTab);
+    requestedMachine.addListener(_openMachine);
+    // A link that arrived before the shell existed (cold start).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _openTab();
+      _openMachine();
+    });
+  }
+
+  @override
+  void dispose() {
+    requestedTab.removeListener(_openTab);
+    requestedMachine.removeListener(_openMachine);
+    super.dispose();
+  }
+
+  void _openTab() {
+    final tab = requestedTab.value;
+    if (tab == null || !mounted) return;
+    requestedTab.value = null;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    _select(tab);
+  }
+
+  /// A sticker read by the phone camera, or a tapped line notification.
+  /// The payload comes from outside the app: validate before opening.
+  void _openMachine() {
+    final payload = requestedMachine.value;
+    if (payload == null || !mounted) return;
+    requestedMachine.value = null;
+    final String id;
+    try {
+      id = parseMachineQrPayload(payload);
+    } on FormatException {
+      showNotice(
+        context,
+        "That link isn't a Dorak machine sticker.",
+        error: true,
+      );
+      return;
+    }
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    openMachine(context, id);
+  }
 
   static const _destinations = [
     (glyph: DorakGlyph.grid, label: 'Machines'),
@@ -251,17 +326,25 @@ class _TurnWatcherState extends State<TurnWatcher> {
       return;
     }
     final now = standings(list.machines, me);
+    // The pinned notification follows every change, first load included.
+    lineNotifier?.show(
+      settings.lineNotification
+          ? lineStatus(list.machines, me, DateTime.now())
+          : null,
+    );
     final before = _last;
     _last = now;
     if (before == null || !announce || !mounted) return;
     for (final m in list.machines) {
       final was = before[m.id], at = now[m.id];
       if (was == null || at == null || at >= was) continue;
-      if (at == 0 && settings.turnAlerts) {
+      // A turn that arrives unclaimed was handed over: say so. Taking a
+      // skipped turn yourself arrives claimed and stays quiet.
+      if (at == 0 && settings.turnAlerts && !m.occupant!.claimed) {
         if (settings.vibrate) HapticFeedback.vibrate();
         showNotice(
           context,
-          "It's your turn on ${m.name}",
+          "It's your turn on ${m.name}. Tap I'm here within 2 min.",
           glyph: DorakGlyph.bell,
         );
       } else if (at > 0 && settings.queueUpdates) {
@@ -276,8 +359,18 @@ class _TurnWatcherState extends State<TurnWatcher> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    settings.addListener(_settingsChanged);
+  }
+
+  // The notification switch takes effect at once, without a queue change.
+  void _settingsChanged() => _check(announce: false);
+
+  @override
   void dispose() {
     _list?.removeListener(_check);
+    settings.removeListener(_settingsChanged);
     super.dispose();
   }
 

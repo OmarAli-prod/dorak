@@ -61,6 +61,20 @@ class SettingsScreen extends StatelessWidget {
                         color: Plates.of(context).hairline,
                       ),
                       SwitchListTile(
+                        secondary: const Glyph(DorakGlyph.clock),
+                        title: const Text('Line in notifications'),
+                        subtitle: const Text(
+                          'Your place and wait, pinned while you wait',
+                        ),
+                        value: settings.lineNotification,
+                        onChanged: settings.setLineNotification,
+                      ),
+                      Divider(
+                        height: 1,
+                        indent: 72,
+                        color: Plates.of(context).hairline,
+                      ),
+                      SwitchListTile(
                         secondary: const Glyph(DorakGlyph.check),
                         title: const Text('Vibrate'),
                         subtitle: const Text('On scans and queue actions'),

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand green #7CB701, for notification accents. -->
+    <color name="dorak_green">#FF7CB701</color>
+    <!-- Launcher icon ground: matte rubber black. -->
+    <color name="ic_launcher_background">#FF141613</color>
+</resources>

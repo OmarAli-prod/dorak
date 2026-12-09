@@ -11,6 +11,9 @@ class AppSettings extends ChangeNotifier {
   bool amoled = false;
   bool turnAlerts = true;
   bool queueUpdates = true;
+
+  /// Pins the member's place and wait in the notification shade.
+  bool lineNotification = true;
   bool vibrate = true;
   final Set<String> favourites = {};
 
@@ -36,6 +39,7 @@ class AppSettings extends ChangeNotifier {
       amoled = flag(await read('amoled'), false);
       turnAlerts = flag(await read('turnAlerts'), true);
       queueUpdates = flag(await read('queueUpdates'), true);
+      lineNotification = flag(await read('lineNotification'), true);
       vibrate = flag(await read('vibrate'), true);
       final saved = await read('favourites');
       favourites
@@ -73,6 +77,12 @@ class AppSettings extends ChangeNotifier {
   void setQueueUpdates(bool v) {
     queueUpdates = v;
     _save('queueUpdates', '$v');
+    notifyListeners();
+  }
+
+  void setLineNotification(bool v) {
+    lineNotification = v;
+    _save('lineNotification', '$v');
     notifyListeners();
   }
 

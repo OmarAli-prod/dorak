@@ -13,6 +13,9 @@ Machine joinMachine(
   required String turnId,
   required DateTime at,
 }) {
+  if (current.outOfOrder) {
+    throw const QueueRepositoryException(QueueRepositoryFailure.outOfOrder);
+  }
   if (current.occupant?.memberId == member.memberId ||
       current.waiting.any((entry) => entry.memberId == member.memberId)) {
     throw const QueueRepositoryException(QueueRepositoryFailure.alreadyJoined);

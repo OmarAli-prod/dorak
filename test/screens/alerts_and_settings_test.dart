@@ -5,7 +5,9 @@ import 'package:dorak/providers/machine_list_provider.dart';
 import 'package:dorak/providers/member_provider.dart';
 import 'package:dorak/repositories/machine_repository.dart';
 import 'package:dorak/repositories/queue_repository.dart';
+import 'package:dorak/screens/machine_detail_screen.dart';
 import 'package:dorak/screens/settings_screen.dart';
+import 'package:dorak/services/app_entry.dart';
 import 'package:dorak/theme.dart';
 import 'package:dorak/services/member_identity_service.dart';
 import 'package:dorak/settings.dart';
@@ -17,7 +19,11 @@ import '../support/live_fakes.dart';
 
 final _t = DateTime.utc(2026);
 
-Machine _bench({String? on, List<String> waiting = const []}) => Machine(
+Machine _bench({
+  String? on,
+  List<String> waiting = const [],
+  bool claimed = true,
+}) => Machine(
   id: 'DRK-01',
   name: 'Bench Press',
   muscleGroup: 'Chest',
@@ -29,6 +35,7 @@ Machine _bench({String? on, List<String> waiting = const []}) => Machine(
           displayName: on,
           turnId: 't$on',
           startedAt: _t,
+          claimed: claimed,
         ),
   waiting: [
     for (final id in waiting)
@@ -114,9 +121,13 @@ void main() {
     await tester.pump();
     expect(find.text("You're next on Bench Press"), findsOneWidget);
 
-    machines.emit(_bench(on: 'me'));
+    // Promoted by Done: the turn arrives unclaimed.
+    machines.emit(_bench(on: 'me', claimed: false));
     await tester.pump();
-    expect(find.text("It's your turn on Bench Press"), findsOneWidget);
+    expect(
+      find.text("It's your turn on Bench Press. Tap I'm here within 2 min."),
+      findsOneWidget,
+    );
 
     // Switched off: the next promotion stays quiet.
     settings.setTurnAlerts(false);
@@ -125,9 +136,9 @@ void main() {
     ScaffoldMessenger.of(tester.element(find.byType(TurnWatcher)))
         .removeCurrentSnackBar();
     await tester.pump();
-    machines.emit(_bench(on: 'me'));
+    machines.emit(_bench(on: 'me', claimed: false));
     await tester.pump();
-    expect(find.text("It's your turn on Bench Press"), findsNothing);
+    expect(find.textContaining("It's your turn"), findsNothing);
     settings.setTurnAlerts(true);
 
     await tester.pump(const Duration(seconds: 10)); // let notices time out
@@ -168,6 +179,57 @@ void main() {
     expect(checked(), isFalse);
 
     list.dispose();
+    await machines.close();
+  });
+
+  testWidgets('a sticker link opens its machine; junk is refused', (
+    tester,
+  ) async {
+    final machines = MemoryMachineRepository();
+    final list = MachineListProvider(machines);
+    final member = MemberProvider(
+      MemberIdentityService(MemoryIdentityStore(), createMemberId: () => 'me'),
+    );
+    await member.load();
+    machines.documents['DRK-01'] = _bench();
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<MachineRepository>.value(value: machines),
+          Provider<QueueRepository>.value(
+            value: MemoryQueueRepository(machines),
+          ),
+          ChangeNotifierProvider.value(value: list),
+          ChangeNotifierProvider.value(value: member),
+        ],
+        child: const DorakApp(),
+      ),
+    );
+    await tester.pump();
+
+    requestedMachine.value = 'https://evil.example/phish';
+    await tester.pump();
+    expect(
+      find.text("That link isn't a Dorak machine sticker."),
+      findsOneWidget,
+    );
+    expect(find.byType(MachineDetailScreen), findsNothing);
+
+    requestedMachine.value = 'dorak:machine:DRK-01';
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(MachineDetailScreen), findsOneWidget);
+    expect(requestedMachine.value, isNull);
+
+    requestedTab.value = profileTab; // a shortcut, while a machine is open
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(MachineDetailScreen), findsNothing);
+
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpWidget(const SizedBox());
+    list.dispose();
+    member.dispose();
     await machines.close();
   });
 }

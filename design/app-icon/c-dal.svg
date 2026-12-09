@@ -1,0 +1,8 @@
+<!-- Concept C, "Dal plate": the plate ring around the Arabic letter د (dal),
+     first letter of دورك. Bilingual, and still a plate. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <rect width="108" height="108" fill="#7CB701"/>
+  <path fill="#10130E" fill-rule="evenodd" d="M54 22a32 32 0 1 1 0 64a32 32 0 1 1 0-64zm0 5a27 27 0 1 0 0 54a27 27 0 1 0 0-54z"/>
+  <!-- dal: a short head stroke falling right into a flat base running left -->
+  <path fill="none" stroke="#10130E" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round" d="M48 38.5c5.5 3.8 11.5 9.8 12.6 16.6c0.7 4.3-1.6 7.4-6.4 7.4H41.5"/>
+</svg>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- System splash: the launcher icon's bar, unloaded. Flutter's SplashIntro
+     (lib/ui/splash.dart) draws the same bar at the same size and loads the
+     plates on. 288dp is Android 12's splash icon canvas (no icon background);
+     shapes match design/app-icon/b-bar.svg on its 108-unit grid. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF6E746B"
+        android:pathData="M26.5,51.5h57.0a2.5,2.5 0,0 1,2.5,2.5v0.0a2.5,2.5 0,0 1,-2.5,2.5h-57.0a2.5,2.5 0,0 1,-2.5,-2.5v-0.0a2.5,2.5 0,0 1,2.5,-2.5z" />
+    <path
+        android:fillColor="#FFB9BDB3"
+        android:pathData="M28,45h1a2,2 0,0 1,2,2v14a2,2 0,0 1,-2,2h-1a2,2 0,0 1,-2,-2v-14a2,2 0,0 1,2,-2z" />
+</vector>

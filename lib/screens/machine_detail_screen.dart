@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../domain/claim_turn.dart';
 import '../domain/wait_estimator.dart';
 import '../models/machine.dart';
 import '../providers/machine_detail_provider.dart';
@@ -65,7 +66,12 @@ class _MachineDetailView extends StatelessWidget {
     final me = member.identity?.memberId;
     return Scaffold(
       appBar: AppBar(
-        actions: machine == null ? null : [_FavouriteButton(id: machine.id)],
+        actions: machine == null
+            ? null
+            : [
+                if (!machine.outOfOrder) const _ReportButton(),
+                _FavouriteButton(id: machine.id),
+              ],
       ),
       body: AnimatedSwitcher(
         duration: motion(context, 220),
@@ -139,6 +145,51 @@ class _MachineDetailView extends StatelessWidget {
             ),
     );
   }
+}
+
+/// Flags a broken machine so nobody joins a line for it.
+class _ReportButton extends StatelessWidget {
+  const _ReportButton();
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: 'Report out of order',
+    icon: const Glyph(DorakGlyph.alert),
+    onPressed: () async {
+      final provider = context.read<MachineDetailProvider>();
+      final name = provider.machine?.name ?? 'this machine';
+      final sure = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('Report $name out of order?'),
+          content: const Text(
+            'Nobody can join until someone marks it working again. People '
+            'already in line keep their places.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Report'),
+            ),
+          ],
+        ),
+      );
+      if (sure != true || !context.mounted) return;
+      final ok = await provider.setOutOfOrder(true);
+      if (!context.mounted) return;
+      showNotice(
+        context,
+        ok
+            ? 'Reported. Thanks for the heads-up.'
+            : provider.commandMessage ?? 'Could not report. Try again.',
+        error: !ok,
+      );
+    },
+  );
 }
 
 class _FavouriteButton extends StatelessWidget {
@@ -290,9 +341,11 @@ class MachineActions extends StatelessWidget {
     final me = m.identity?.memberId;
     if (machine == null || m.status == MemberStatus.loading) return 'load';
     if (m.status == MemberStatus.error || me == null) return 'error';
-    if (machine.occupant?.memberId == me) return 'on-it';
+    if (machine.occupant?.memberId == me) {
+      return machine.occupant!.claimed ? 'on-it' : 'claim';
+    }
     if (machine.waiting.any((e) => e.memberId == me)) return 'waiting';
-    return 'join';
+    return machine.outOfOrder ? 'out' : 'join';
   }
 
   @override
@@ -353,6 +406,65 @@ class MachineActions extends StatelessWidget {
       ],
     );
 
+    final now = LiveClock.of(context);
+    final occupant = machine.occupant;
+    if (occupant != null &&
+        occupant.memberId == identity.memberId &&
+        !occupant.claimed) {
+      final left = claimWindow - now.difference(occupant.startedAt);
+      final next = machine.waiting.isEmpty ? null : machine.waiting.first;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              left > Duration.zero
+                  ? "It's your turn. Claim it within "
+                        '${(left.inSeconds + 59) ~/ 60} min.'
+                  : "It's your turn. Claim it now; "
+                        '${next == null ? 'it is still yours' : 'the next person can take it'}.',
+              textAlign: TextAlign.center,
+              style: t.textTheme.bodyMedium?.copyWith(
+                color: p.blueInk,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          _wide(
+            FilledButton.icon(
+              icon: pending ? null : const Glyph(DorakGlyph.check, size: 22),
+              label: pending ? busy('Claiming…') : const Text("I'm here"),
+              onPressed: pending
+                  ? null
+                  : () => _run(
+                      context,
+                      provider,
+                      () => provider.claim(identity.memberId, occupant.turnId),
+                      (_) =>
+                          'Your ${(machine.turnDurationSeconds + 59) ~/ 60} '
+                          'min starts now.',
+                    ),
+            ),
+          ),
+          TextButton(
+            onPressed: pending
+                ? null
+                : () => _run(
+                    context,
+                    provider,
+                    () => provider.done(identity.memberId, occupant.turnId),
+                    (_) => next == null
+                        ? 'Turn passed. The machine is free.'
+                        : 'Turn passed to ${next.displayName}.',
+                  ),
+            child: const Text('Pass my turn'),
+          ),
+        ],
+      );
+    }
     if (machine.occupant?.memberId == identity.memberId) {
       final next = machine.waiting.isEmpty ? null : machine.waiting.first;
       return Column(
@@ -399,7 +511,7 @@ class MachineActions extends StatelessWidget {
       (e) => e.memberId == identity.memberId,
     );
     if (position >= 0) {
-      return Row(
+      final row = Row(
         children: [
           Container(
             width: 44,
@@ -427,6 +539,78 @@ class MachineActions extends StatelessWidget {
                     position + 1,
                   ),
             child: pending ? busy('Leaving…') : const Text('Leave'),
+          ),
+        ],
+      );
+      // Next in line behind an unclaimed turn: wait out the window, then
+      // the turn may be taken.
+      if (position != 0 || occupant == null || occupant.claimed) return row;
+      final overdue = now.difference(occupant.startedAt) >= claimWindow;
+      final entry = machine.waiting.first;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          row,
+          const SizedBox(height: 12),
+          if (overdue)
+            _wide(
+              FilledButton.icon(
+                icon: pending ? null : const Glyph(DorakGlyph.play, size: 22),
+                label: pending
+                    ? busy('Taking turn…')
+                    : Text(
+                        "Take the turn · ${occupant.displayName} didn't show",
+                      ),
+                onPressed: pending
+                    ? null
+                    : () => _run(
+                        context,
+                        provider,
+                        () => provider.skip(
+                          identity.memberId,
+                          entry.entryId,
+                          occupant.turnId,
+                        ),
+                        (_) => "It's yours. Tap I'm done when you finish.",
+                      ),
+              ),
+            )
+          else
+            Text(
+              '${occupant.displayName} has '
+              '${((claimWindow - now.difference(occupant.startedAt)).inSeconds + 59) ~/ 60}'
+              ' min to claim the turn. Then you can take it.',
+              textAlign: TextAlign.center,
+              style: t.textTheme.bodySmall?.copyWith(
+                color: t.colorScheme.onSurfaceVariant,
+              ),
+            ),
+        ],
+      );
+    }
+    if (machine.outOfOrder) {
+      return Row(
+        children: [
+          Glyph(DorakGlyph.close, color: p.status(machine.status).ink),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Reported out of order. Joining is paused.',
+              style: t.textTheme.titleSmall,
+            ),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton(
+            onPressed: pending
+                ? null
+                : () => _run(
+                    context,
+                    provider,
+                    () => provider.setOutOfOrder(false),
+                    (_) => 'Marked as working. People can join again.',
+                  ),
+            child: pending ? busy('Saving…') : const Text('It works'),
           ),
         ],
       );

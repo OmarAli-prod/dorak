@@ -36,3 +36,7 @@
 ## Neighbors
 
 Render new icons beside `grid`, `squat-rack` and `person-plus`.
+
+## Launcher icon
+
+"Loaded bar" (concept B, chosen by the user over a stamped-D plate and an Arabic dal plate; all three in `design/app-icon/`). The queue meter itself: a bar sleeve on matte rubber black (#141613) loaded heaviest-first with the four status plates, green, yellow, red, blue. Adaptive icon on Android 8+ (`mipmap-anydpi-v26/ic_launcher.xml`): foreground and monochrome vectors in `res/drawable/` mirror `design/app-icon/b-bar.svg` shape for shape, background is `@color/ic_launcher_background`. Legacy PNGs (Android 7) are the visible 72-unit area on a rounded tile, rendered from the same SVG. Change the SVG first, then regenerate both. The in-app wordmark stays the green D plate; the status-bar mark (`ic_stat_dorak`) is a plain plate face.

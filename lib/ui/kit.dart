@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
@@ -289,119 +290,130 @@ class _PlateSleeveState extends State<PlateSleeve> {
           : '$count waiting after the current turn',
       child: SizedBox(
         height: h,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            // Sleeve and collar.
-            Positioned.fill(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Container(
-                  height: large ? 8 : 3,
-                  decoration: ShapeDecoration(
-                    color: p.sleeve,
-                    shape: const StadiumBorder(),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              left: 0,
-              top: (h - (large ? 30 : 11)) / 2,
-              child: Container(
-                width: large ? 10 : 4,
-                height: large ? 30 : 11,
-                decoration: BoxDecoration(
-                  color: t.colorScheme.onSurface,
-                  borderRadius: BorderRadius.circular(large ? 3 : 1.5),
-                ),
-              ),
-            ),
-            // Free: an outlined slot where the first plate would go.
-            AnimatedPositioned(
-              duration: move,
-              curve: easeOut,
-              left: _x(0),
-              top: h * 0.1,
-              width: _w,
-              height: h * 0.8,
-              child: AnimatedOpacity(
-                duration: motion(context, 200),
-                opacity: shown.isEmpty ? 1 : 0,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: radius,
-                    border: Border.all(
-                      color: p.greenInk,
-                      width: large ? 2.5 : 1.5,
+        // Fixed height: intrinsic-height rows never need to measure inside,
+        // so the bar can read its own width for the slide-on distance.
+        child: LayoutBuilder(
+          builder: (context, bar) => Stack(
+            clipBehavior: Clip.none,
+            children: [
+              // Sleeve and collar.
+              Positioned.fill(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    height: large ? 8 : 3,
+                    decoration: ShapeDecoration(
+                      color: p.sleeve,
+                      shape: const StadiumBorder(),
                     ),
                   ),
                 ),
               ),
-            ),
-            // Plates lifting off.
-            for (final l in _leaving)
               Positioned(
-                key: ValueKey('leave-${l.id}'),
-                left: l.x,
-                top: l.plate.onIt ? 0 : h * 0.1,
-                width: _w,
-                height: l.plate.onIt ? h : h * 0.8,
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: 1),
-                  duration: motion(context, 240),
-                  curve: easeOut,
-                  builder: (context, v, child) => Opacity(
-                    opacity: 1 - v,
-                    child: Transform.translate(
-                      offset: Offset(0, -h * 0.35 * v),
-                      child: child,
-                    ),
+                left: 0,
+                top: (h - (large ? 30 : 11)) / 2,
+                child: Container(
+                  width: large ? 10 : 4,
+                  height: large ? 30 : 11,
+                  decoration: BoxDecoration(
+                    color: t.colorScheme.onSurface,
+                    borderRadius: BorderRadius.circular(large ? 3 : 1.5),
                   ),
+                ),
+              ),
+              // Free: an outlined slot where the first plate would go.
+              AnimatedPositioned(
+                duration: move,
+                curve: easeOut,
+                left: _x(0),
+                top: h * 0.1,
+                width: _w,
+                height: h * 0.8,
+                child: AnimatedOpacity(
+                  duration: motion(context, 200),
+                  // A broken machine has no open slot to offer.
+                  opacity: shown.isEmpty && !widget.machine.outOfOrder ? 1 : 0,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: colors(l.plate).fill,
                       borderRadius: radius,
+                      border: Border.all(
+                        color: p.greenInk,
+                        width: large ? 2.5 : 1.5,
+                      ),
                     ),
                   ),
                 ),
               ),
-            // Plates on the bar, sliding to their slot.
-            for (var i = 0; i < shown.length; i++)
-              AnimatedPositioned(
-                key: ValueKey(shown[i].key),
-                duration: move,
-                curve: easeInOut,
-                left: _x(i),
-                top: shown[i].onIt ? 0 : h * 0.1,
-                width: _w,
-                height: shown[i].onIt ? h : h * 0.8,
-                child: _initial.contains(shown[i].key)
-                    ? face(shown[i])
-                    : _PlateIn(distance: _w * 2, child: face(shown[i])),
-              ),
-            if (overflow > 0)
-              AnimatedPositioned(
-                duration: move,
-                curve: easeInOut,
-                left: _x(shown.length) + 2,
-                top: 0,
-                bottom: 0,
-                child: Center(
-                  child: Text(
-                    '+$overflow',
-                    style: stamp(large ? 22 : 14, color: p.redInk),
+              // Plates lifting off.
+              for (final l in _leaving)
+                Positioned(
+                  key: ValueKey('leave-${l.id}'),
+                  left: l.x,
+                  top: l.plate.onIt ? 0 : h * 0.1,
+                  width: _w,
+                  height: l.plate.onIt ? h : h * 0.8,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: 1),
+                    duration: motion(context, 240),
+                    curve: easeOut,
+                    builder: (context, v, child) => Opacity(
+                      opacity: 1 - v,
+                      child: Transform.translate(
+                        offset: Offset(0, -h * 0.35 * v),
+                        child: child,
+                      ),
+                    ),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors(l.plate).fill,
+                        borderRadius: radius,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-          ],
+              // Plates on the bar, sliding to their slot.
+              for (var i = 0; i < shown.length; i++)
+                AnimatedPositioned(
+                  key: ValueKey(shown[i].key),
+                  duration: move,
+                  curve: easeInOut,
+                  left: _x(i),
+                  top: shown[i].onIt ? 0 : h * 0.1,
+                  width: _w,
+                  height: shown[i].onIt ? h : h * 0.8,
+                  child: _initial.contains(shown[i].key)
+                      ? face(shown[i])
+                      // Threaded on at the open end, slid down to its place.
+                      : _PlateIn(
+                          distance: math.max(_w * 2, bar.maxWidth - _w - _x(i)),
+                          child: face(shown[i]),
+                        ),
+                ),
+              if (overflow > 0)
+                AnimatedPositioned(
+                  duration: move,
+                  curve: easeInOut,
+                  left: _x(shown.length) + 2,
+                  top: 0,
+                  bottom: 0,
+                  child: Center(
+                    child: Text(
+                      '+$overflow',
+                      style: stamp(large ? 22 : 14, color: p.redInk),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// A plate slides onto the sleeve from the bar end, once.
+/// A plate threaded onto the open end of the sleeve and slid down it to its
+/// place, once. Longer trips take a little longer, like a real plate; it is
+/// solid almost at once so it reads as sliding, not fading.
 class _PlateIn extends StatelessWidget {
   const _PlateIn({required this.child, required this.distance});
   final Widget child;
@@ -409,10 +421,10 @@ class _PlateIn extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
     tween: Tween(begin: 0, end: 1),
-    duration: motion(context, 300),
+    duration: motion(context, (240 + distance * 1.2).clamp(260, 520).round()),
     curve: easeOut,
     builder: (context, v, child) => Opacity(
-      opacity: v,
+      opacity: (v * 6).clamp(0.0, 1.0),
       child: Transform.translate(
         offset: Offset(distance * (1 - v), 0),
         child: child,

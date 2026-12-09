@@ -3,8 +3,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { queueAlerts, alertText } = require('./alerts');
 
+// Promotions arrive unclaimed, like doneMachine writes them.
 const machine = (on, ...waiting) => ({
-  occupant: on && { memberId: on },
+  occupant: on && { memberId: on, claimed: false },
   waiting: waiting.map((memberId) => ({ memberId })),
 });
 
@@ -29,10 +30,16 @@ test('someone leaving ahead moves the member up', () => {
   ]);
 });
 
+test('taking a skipped turn yourself is silent; others still move up', () => {
+  const before = machine('a', 'b', 'c');
+  const after = { occupant: { memberId: 'b', claimed: true }, waiting: [{ memberId: 'c' }] };
+  assert.deepEqual(queueAlerts(before, after), [{ memberId: 'c', place: 1, kind: 'moved' }]);
+});
+
 test('text names the machine and place', () => {
   assert.deepEqual(alertText({ kind: 'turn', place: 0 }, 'Bench Press'), {
     title: "It's your turn",
-    body: 'Bench Press is yours. Head over now.',
+    body: "Bench Press is yours. Open Dorak and tap I'm here within 2 min.",
   });
   assert.equal(alertText({ kind: 'moved', place: 1 }, 'Bench Press').title, "You're next");
   assert.equal(alertText({ kind: 'moved', place: 3 }, 'Bench Press').title, "You're #3");

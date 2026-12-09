@@ -102,4 +102,38 @@ void main() {
     expect(left('b'), lessThan(before));
     expect(find.byKey(const ValueKey('c')), findsOneWidget);
   });
+
+  testWidgets('a new plate is threaded on at the open end and slid down', (
+    tester,
+  ) async {
+    Widget sleeve(Machine m) => MaterialApp(
+      theme: buildTheme(Brightness.light),
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(width: 300, child: PlateSleeve(machine: m)),
+        ),
+      ),
+    );
+    double left(String key) => tester.getTopLeft(find.byKey(ValueKey(key))).dx;
+
+    await tester.pumpWidget(sleeve(_m('DRK-01', 'Bench', on: _on('a'))));
+    await tester.pumpWidget(
+      sleeve(_m('DRK-01', 'Bench', on: _on('a'), waiting: [_w('b')])),
+    );
+    await tester.pump(const Duration(milliseconds: 16));
+    // The painted plate inside the slide (the slide itself stays put).
+    final plate = find.descendant(
+      of: find.descendant(
+        of: find.byKey(const ValueKey('b')),
+        matching: find.byType(Transform),
+      ),
+      matching: find.byType(Container),
+    );
+    final start = tester.getTopLeft(plate.first).dx;
+    expect(start, greaterThan(250)); // near the open end of a 300 px bar
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(plate.first).dx, closeTo(left('b'), 0.5));
+    expect(left('b'), lessThan(40)); // landed beside the first plate
+  });
 }

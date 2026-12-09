@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../domain/claim_turn.dart';
 import '../domain/done_queue.dart';
 import '../domain/join_queue.dart';
 import '../domain/leave_queue.dart';
@@ -22,6 +23,7 @@ final class MachineDetailProvider extends ChangeNotifier {
   ) : _join = JoinQueue(queues),
       _leave = LeaveQueue(queues),
       _done = DoneQueue(queues),
+      _claim = ClaimTurn(queues),
       _machineId = machineId {
     retry();
   }
@@ -30,6 +32,7 @@ final class MachineDetailProvider extends ChangeNotifier {
   final JoinQueue _join;
   final LeaveQueue _leave;
   final DoneQueue _done;
+  final ClaimTurn _claim;
   StreamSubscription<Machine?>? _subscription;
   int _generation = 0;
   bool _disposed = false;
@@ -96,6 +99,17 @@ final class MachineDetailProvider extends ChangeNotifier {
   Future<bool> done(String memberId, String turnId) =>
       _run((id) => _done.done(id, memberId, turnId), 'Turn completed.');
 
+  Future<bool> claim(String memberId, String turnId) =>
+      _run((id) => _claim.claim(id, memberId, turnId), 'Turn claimed.');
+
+  Future<bool> skip(String memberId, String entryId, String turnId) =>
+      _run((id) => _claim.skip(id, memberId, entryId, turnId), 'Turn taken.');
+
+  Future<bool> setOutOfOrder(bool value) => _run(
+    (id) => _claim.setOutOfOrder(id, value),
+    value ? 'Reported out of order.' : 'Marked as working.',
+  );
+
   Future<bool> _run(
     Future<void> Function(String machineId) command,
     String successMessage,
@@ -139,6 +153,12 @@ final class MachineDetailProvider extends ChangeNotifier {
           QueueRepositoryFailure.staleTurn => 'This turn has already changed.',
           QueueRepositoryFailure.unavailable =>
             'Service is unavailable. Try again.',
+          QueueRepositoryFailure.outOfOrder =>
+            'This machine is out of order. Nobody can join right now.',
+          QueueRepositoryFailure.tooEarly =>
+            'They still have time to claim their turn.',
+          QueueRepositoryFailure.notNext =>
+            'Only the next person in line can take this turn.',
         };
         _notify();
       }

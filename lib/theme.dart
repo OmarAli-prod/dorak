@@ -81,6 +81,11 @@ class Plates extends ThemeExtension<Plates> {
     MachineStatus.free => (fill: green, on: onGreen, ink: greenInk),
     MachineStatus.busy => (fill: yellow, on: onYellow, ink: yellowInk),
     MachineStatus.queued => (fill: red, on: onRed, ink: redInk),
+    // A dead plate: the sleeve's own grey, never a plate color.
+    MachineStatus.outOfOrder =>
+      sleeve.computeLuminance() > 0.3
+          ? (fill: sleeve, on: onGreen, ink: const Color(0xFF575C54))
+          : (fill: sleeve, on: Colors.white, ink: const Color(0xFFA6ABA2)),
   };
 
   Plates withSurfaces({required Color hairline, required Color sleeve}) =>
@@ -112,6 +117,7 @@ String statusLabel(MachineStatus s) => switch (s) {
   MachineStatus.free => 'Free',
   MachineStatus.busy => 'In use',
   MachineStatus.queued => 'Queue',
+  MachineStatus.outOfOrder => 'Out of order',
 };
 
 /// Shape glyph so state never depends on color alone.
@@ -119,6 +125,7 @@ DorakGlyph statusGlyph(MachineStatus s) => switch (s) {
   MachineStatus.free => DorakGlyph.ring,
   MachineStatus.busy => DorakGlyph.ringHalf,
   MachineStatus.queued => DorakGlyph.plateStack,
+  MachineStatus.outOfOrder => DorakGlyph.close,
 };
 
 /// Archivo with its real variable axes; FontWeight alone does not move them.

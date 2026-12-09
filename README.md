@@ -401,3 +401,33 @@ Known limit: member IDs are visible in machine documents, so an install could
 register its token under someone else's member ID and receive their queue
 alerts. That only reveals queue positions anyone can already read. Binding
 member IDs to accounts removes it once real sign-in exists.
+
+## Claims, out-of-order reports, stickers and shortcuts
+
+**No-shows.** When "I'm done" hands a machine to the next member, the turn
+arrives unclaimed (`occupant.claimed: false`). That member has two minutes
+(`claimWindow` in `lib/domain/claim_turn.dart`) to tap "I'm here"; claiming
+restarts the turn clock from server time. After the window, only the next
+person in line can take the turn, and the no-show loses their place. Turns
+started on a free machine or taken from a no-show start claimed. Older
+documents without the field read as claimed.
+
+**Out of order.** Any member can report a machine broken from its page, and
+anyone can mark it working again. Joining is blocked while it is flagged;
+people already in line keep their places. The field is written only when set
+and deleted when cleared, so ordinary queue writes still pass the current
+rules, but reports need `firestore.queue.rules.example` merged into the
+deployed rules first. Until then a report fails with "Service is
+unavailable".
+
+**Stickers from the phone camera.** The Android app opens any `dorak:` link,
+so a sticker encoding `dorak:machine:DRK-05` opens that machine when a camera
+app offers to open the link. Camera apps differ in whether they offer custom
+schemes; test with the cameras your members use. An https sticker link
+(e.g. `https://<gym domain>/m/DRK-05`) works everywhere but needs a domain
+with Android App Links verification, which the project does not have yet.
+
+**Line notification and shortcuts.** While a member is in a line, a silent,
+pinned notification shows their place with a live countdown (Settings →
+"Line in notifications"). Long-pressing the app icon offers "Scan a machine"
+and "Your lines".
