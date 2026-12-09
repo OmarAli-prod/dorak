@@ -6,7 +6,7 @@
 //   slow=N                  stretch animations N times (capture aid)
 //   state=loading|error|empty   dashboard read state
 //   tab=0..3                start tab
-//   scene=scan-wrong|scan-unknown|scan-ok|detail|detail-waiting|join|live|detail-live
+//   scene=scan-wrong|scan-unknown|scan-ok|detail|detail-waiting|join|live|detail-live|profile
 import 'dart:async';
 
 import 'package:dorak/main.dart';
@@ -212,7 +212,7 @@ Future<void> main() async {
   final slow = double.tryParse(q['slow'] ?? '') ?? 1;
   timeDilation = slow;
   final repo = DemoRepo(
-    seed(meWaiting: scene == 'detail-waiting'),
+    seed(meWaiting: scene == 'detail-waiting' || scene == 'profile'),
     mode: q['state'],
   );
   final store = MemoryStore({
@@ -231,6 +231,8 @@ Future<void> main() async {
       int.tryParse(q['tab'] ?? '') ??
       (scene != null && scene.startsWith('scan') || scene == 'code-error'
           ? 1
+          : scene == 'profile'
+          ? 3
           : 0);
 
   // Simulated Android status bar (24dp) and gesture bar (16dp) insets.

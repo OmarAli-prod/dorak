@@ -141,7 +141,7 @@ class _HomeShellState extends State<HomeShell> {
             ? ScanScreen(scannerBuilder: widget.scannerBuilder)
             : const SizedBox.shrink(),
         const SettingsScreen(),
-        const ProfileScreen(),
+        ProfileScreen(onScan: () => _select(1)),
       ],
     );
 

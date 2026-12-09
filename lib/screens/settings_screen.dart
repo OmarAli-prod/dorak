@@ -101,8 +101,13 @@ class SettingsScreen extends StatelessWidget {
 class _Favourites extends StatelessWidget {
   const _Favourites();
 
+  // Const children of the screen's settings listener are never rebuilt by
+  // it, so each widget that shows a setting listens for itself.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: settings, builder: _build);
+
+  Widget _build(BuildContext context, Widget? _) {
     final list = context.watch<MachineListProvider>();
     return switch (list.status) {
       ReadStatus.loading => const Skeleton(
@@ -176,7 +181,10 @@ class _LookPicker extends StatelessWidget {
   };
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: settings, builder: _build);
+
+  Widget _build(BuildContext context, Widget? _) {
     final t = Theme.of(context);
     final p = Plates.of(context);
     Widget preview(_Look look) {

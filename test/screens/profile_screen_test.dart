@@ -55,7 +55,7 @@ void main() {
   ) async {
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
-    expect(find.text('Member ID: member-test'), findsOneWidget);
+    expect(find.text('TEST'), findsOneWidget); // member-test, stamped short
     expect(find.text('Workout history'), findsNothing);
     expect(find.text('Sign out'), findsNothing);
 
@@ -152,6 +152,6 @@ void main() {
     store.failReads = false;
     await tester.tap(find.text('Retry profile'));
     await tester.pumpAndSettle();
-    expect(find.text('Member ID: member-test'), findsOneWidget);
+    expect(find.text('TEST'), findsOneWidget); // member-test, stamped short
   });
 }

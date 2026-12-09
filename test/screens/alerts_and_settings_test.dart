@@ -5,6 +5,8 @@ import 'package:dorak/providers/machine_list_provider.dart';
 import 'package:dorak/providers/member_provider.dart';
 import 'package:dorak/repositories/machine_repository.dart';
 import 'package:dorak/repositories/queue_repository.dart';
+import 'package:dorak/screens/settings_screen.dart';
+import 'package:dorak/theme.dart';
 import 'package:dorak/services/member_identity_service.dart';
 import 'package:dorak/settings.dart';
 import 'package:flutter/material.dart';
@@ -132,6 +134,40 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     list.dispose();
     member.dispose();
+    await machines.close();
+  });
+
+  testWidgets('favourite checkboxes in Settings visibly toggle', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final machines = MemoryMachineRepository();
+    final list = MachineListProvider(machines);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: list,
+        child: MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: const Scaffold(body: SettingsScreen()),
+        ),
+      ),
+    );
+    machines.emit(_bench());
+    await tester.pump();
+    final box = find.widgetWithText(CheckboxListTile, 'Bench Press');
+    bool checked() => tester.widget<CheckboxListTile>(box).value!;
+
+    expect(checked(), isFalse);
+    await tester.tap(box);
+    await tester.pump();
+    expect(checked(), isTrue);
+    await tester.tap(box);
+    await tester.pump();
+    expect(checked(), isFalse);
+
+    list.dispose();
     await machines.close();
   });
 }
