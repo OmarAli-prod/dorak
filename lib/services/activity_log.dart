@@ -77,6 +77,13 @@ class ActivityLog extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Forgets every logged turn, here and in the store.
+  void clear() {
+    _turns.clear();
+    _store?.setString(_key, '[]').catchError((Object _) {});
+    notifyListeners();
+  }
+
   /// Local calendar day [daysAgo] days before [now].
   static DateTime day(DateTime now, int daysAgo) =>
       DateTime(now.year, now.month, now.day - daysAgo);

@@ -6,6 +6,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# A newer push to the same branch or PR cancels the run it replaces.
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,17 +20,35 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      # Caches the Gradle distribution, dependencies and build cache. Saves on
+      # main only; PR runs read main's cache.
+      - uses: gradle/actions/setup-gradle@v4
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: 3.47.8 # match local SDK; bump together when upgrading
-          cache: true
+          cache: true # Flutter SDK and pub packages
+      # The Android build installs the NDK version Flutter pins (about 15 s and
+      # 1 GB each run). Cache exactly that version, keyed by it.
+      - name: Locate Flutter's NDK
+        id: ndk
+        run: |
+          version=$(grep -oP 'val ndkVersion: String = "\K[^"]+' \
+            "$FLUTTER_ROOT/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "dir=$ANDROID_HOME/ndk/$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.ndk.outputs.dir }}
+          key: android-ndk-${{ runner.os }}-${{ steps.ndk.outputs.version }}
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
       # ponytail: release build signed with debug key (see android/app/build.gradle.kts); add a real keystore before Play Store.
       # Never pass test-account dart-defines here: the repo is public and they would ship inside the APK.
-      - run: flutter build apk --release
+      # Phones only (arm, arm64): skips compiling Dart a third time for x86_64
+      # emulators. Drop --target-platform to get the emulator build back.
+      - run: flutter build apk --release --target-platform android-arm,android-arm64
       - uses: actions/upload-artifact@v4
         with:
           name: dorak-apk

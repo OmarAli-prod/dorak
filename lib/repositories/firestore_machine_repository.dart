@@ -1,9 +1,15 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import '../data/machine_seeds.dart';
 import '../models/machine.dart';
 import 'machine_repository.dart';
 import 'firestore_machine_codec.dart';
+
+/// True while the live machine list comes from the phone's cache instead of
+/// the server, i.e. the queue on screen may be out of date. Read by
+/// OfflineBanner; set only by the Firestore list stream.
+final machinesFromCache = ValueNotifier<bool>(false);
 
 /// Isolates Firestore's document API for repository tests and later adapters.
 abstract interface class MachineDocumentStore {
@@ -62,11 +68,14 @@ final class FirestoreMachineDocumentStore implements MachineDocumentStore {
       _firestore.collection('machines');
 
   @override
-  Stream<List<Machine>> watchAll() => _machines.snapshots().map(
-    (snapshot) => [
-      for (final document in snapshot.docs) decodeFirestoreMachine(document),
-    ],
-  );
+  Stream<List<Machine>> watchAll() =>
+      _machines.snapshots(includeMetadataChanges: true).map((snapshot) {
+        machinesFromCache.value = snapshot.metadata.isFromCache;
+        return [
+          for (final document in snapshot.docs)
+            decodeFirestoreMachine(document),
+        ];
+      });
 
   @override
   Stream<Machine?> watchOne(String id) => _machines

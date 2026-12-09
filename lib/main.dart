@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +9,7 @@ import 'providers/app_providers.dart';
 import 'providers/machine_list_provider.dart';
 import 'providers/member_provider.dart';
 import 'providers/read_status.dart';
+import 'repositories/firestore_machine_repository.dart' show machinesFromCache;
 import 'screens/dashboard_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/scan_screen.dart';
@@ -23,6 +25,11 @@ import 'ui/kit.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks([
+      'Archivo',
+    ], await rootBundle.loadString('assets/fonts/Archivo-OFL.txt'));
+  });
   // Saved theme first, so the app never flashes the wrong one.
   await settings.attach(SharedPreferencesMemberIdentityStore());
   await activity.attach(SharedPreferencesMemberIdentityStore());
@@ -86,7 +93,9 @@ Widget _themed(Widget home, {GlobalKey<NavigatorState>? navigatorKey}) =>
         theme: buildTheme(Brightness.light),
         darkTheme: buildTheme(Brightness.dark, amoled: settings.amoled),
         themeMode: settings.themeMode,
-        builder: (context, child) => LiveClock(child: child!),
+        builder: (context, child) => LiveClock(
+          child: OfflineBanner(offline: machinesFromCache, child: child!),
+        ),
         home: home,
       ),
     );

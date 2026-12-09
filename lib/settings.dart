@@ -14,6 +14,10 @@ class AppSettings extends ChangeNotifier {
   bool vibrate = true;
   final Set<String> favourites = {};
 
+  /// Machines opened most recently, newest first, for quick code entry.
+  final List<String> recentMachines = [];
+  static const _recentLimit = 4;
+
   MemberIdentityStore? _store;
   static const _prefix = 'dorak.settings.';
 
@@ -37,6 +41,10 @@ class AppSettings extends ChangeNotifier {
       favourites
         ..clear()
         ..addAll((saved ?? '').split(',').where((id) => id.isNotEmpty));
+      final recent = await read('recentMachines');
+      recentMachines
+        ..clear()
+        ..addAll((recent ?? '').split(',').where((id) => id.isNotEmpty));
     } on Object {
       // ponytail: unreadable preferences fall back to defaults; nothing to recover.
     }
@@ -72,6 +80,16 @@ class AppSettings extends ChangeNotifier {
     vibrate = v;
     _save('vibrate', '$v');
     notifyListeners();
+  }
+
+  /// Remembers [machineId] as just opened. Quietly, without a rebuild:
+  /// the list is only read when the code sheet opens.
+  void rememberMachine(String machineId) {
+    recentMachines
+      ..remove(machineId)
+      ..insert(0, machineId);
+    if (recentMachines.length > _recentLimit) recentMachines.removeLast();
+    _save('recentMachines', recentMachines.join(','));
   }
 
   void toggleFavourite(String machineId) {

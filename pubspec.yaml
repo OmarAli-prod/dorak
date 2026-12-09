@@ -73,6 +73,10 @@ flutter:
       fonts:
         - asset: assets/fonts/Archivo.ttf
 
+  # Shown on the Open-source licenses page; the OFL must ship with the font.
+  assets:
+    - assets/fonts/Archivo-OFL.txt
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../domain/machine_code.dart';
 import '../domain/wait_estimator.dart';
+import '../models/machine.dart';
 import '../providers/machine_detail_provider.dart';
 import '../providers/machine_list_provider.dart';
 import '../providers/qr_provider.dart';
@@ -79,6 +80,7 @@ class _ScanScreenState extends State<ScanScreen> {
 
   Future<void> _preview(String machineId) async {
     setState(() => _phase = _Phase.found);
+    settings.rememberMachine(machineId);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -477,6 +479,44 @@ class _CodeSheetState extends State<_CodeSheet> {
     super.dispose();
   }
 
+  /// Chips for recently opened machines: one tap instead of typing a code
+  /// off a scuffed sticker. Names come from the live list when it has them.
+  List<Widget> _recent(BuildContext context, bool pending) {
+    final ids = settings.recentMachines;
+    if (ids.isEmpty) return const [];
+    final known = {
+      for (final m
+          in context.read<MachineListProvider?>()?.machines ??
+              const <Machine>[])
+        m.id: m,
+    };
+    final t = Theme.of(context);
+    return [
+      Text('Recent', style: t.textTheme.labelLarge),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final id in ids)
+            ActionChip(
+              avatar: known[id] == null
+                  ? null
+                  : Glyph(equipmentGlyph(known[id]!), size: 18),
+              label: Text(known[id] == null ? id : '${known[id]!.name} · $id'),
+              onPressed: pending
+                  ? null
+                  : () {
+                      _code.text = id;
+                      _submit();
+                    },
+            ),
+        ],
+      ),
+      const SizedBox(height: 18),
+    ];
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     final id = await context.read<QrProvider>().resolveCode(_code.text);
@@ -509,6 +549,7 @@ class _CodeSheetState extends State<_CodeSheet> {
               ),
             ),
             const SizedBox(height: 18),
+            ..._recent(context, qr.pending),
             TextFormField(
               controller: _code,
               autofocus: true,

@@ -73,11 +73,18 @@ void main() {
       // Builds the line card, which then subscribes to its own machine.
       await tester.pump();
       machines.emitOne('DRK-05');
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(); // the card starts resizing for its actions
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('On Squat Rack'), findsOneWidget);
+      expect(find.text('1 min left in your turn'), findsOneWidget);
       expect(find.textContaining('No turns yet'), findsOneWidget);
 
-      await tester.tap(find.text("I'm done"));
+      await tester.tap(
+        find.ancestor(
+          of: find.text("I'm done"),
+          matching: find.byWidgetPredicate((w) => w is FilledButton),
+        ),
+      );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 

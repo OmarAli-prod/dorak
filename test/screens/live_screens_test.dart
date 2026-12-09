@@ -98,7 +98,13 @@ void main() {
       await tester.pump();
       expect(find.text('Bench Press'), findsOneWidget);
       expect(find.text('Leg Press'), findsOneWidget);
-      expect(find.text('1 waiting'), findsOneWidget);
+      // The waiting count is read out, not printed: the sleeve shows it.
+      final semantics = tester.ensureSemantics();
+      expect(
+        find.bySemanticsLabel(RegExp(r'^Leg Press, Queue, 1 waiting, ~')),
+        findsOneWidget,
+      );
+      semantics.dispose();
       expect(find.text('1'), findsNWidgets(2));
       expect(find.text('0'), findsOneWidget);
       expect(find.text('~10 MIN', findRichText: true), findsOneWidget);

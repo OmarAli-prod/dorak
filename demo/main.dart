@@ -6,6 +6,7 @@
 //   slow=N                  stretch animations N times (capture aid)
 //   state=loading|error|empty   dashboard read state
 //   tab=0..3                start tab
+//   offline=1               show the offline banner
 //   scene=scan-wrong|scan-unknown|scan-ok|detail|detail-waiting|join|live|detail-live|profile
 import 'dart:async';
 
@@ -15,6 +16,8 @@ import 'package:dorak/models/queue_entry.dart';
 import 'package:dorak/providers/machine_list_provider.dart';
 import 'package:dorak/providers/member_provider.dart';
 import 'package:dorak/providers/qr_provider.dart';
+import 'package:dorak/repositories/firestore_machine_repository.dart'
+    show machinesFromCache;
 import 'package:dorak/repositories/machine_repository.dart';
 import 'package:dorak/repositories/queue_repository.dart';
 import 'package:dorak/screens/machine_detail_screen.dart';
@@ -208,6 +211,9 @@ Future<void> main() async {
   };
   settings.amoled = q['theme'] == 'amoled';
   settings.favourites.addAll(['DRK-01', 'DRK-05']);
+  settings.recentMachines.addAll(['DRK-05', 'DRK-01']);
+  // offline=1 shows the stale-queue banner as if Firestore served the cache.
+  machinesFromCache.value = q['offline'] == '1';
   if (scene == 'profile') {
     // A believable week of finished turns for the profile's plate chart.
     final today = DateTime.now();

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/machine_list_provider.dart';
 import '../providers/read_status.dart';
+import '../services/activity_log.dart';
 import '../settings.dart';
 import '../theme.dart';
 import '../ui/glyphs.dart';
@@ -80,12 +81,32 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 section('Favourite machines'),
                 const _Favourites(),
+                section('Your data'),
+                const _ClearHistory(),
                 section('About'),
-                const Card(
-                  child: ListTile(
-                    leading: Glyph(DorakGlyph.info),
-                    title: Text('Dorak (دورك)'),
-                    subtitle: Text('Live queues for gym machines.'),
+                Card(
+                  child: Column(
+                    children: [
+                      const ListTile(
+                        leading: Glyph(DorakGlyph.info),
+                        title: Text('Dorak (دورك)'),
+                        subtitle: Text('Live queues for gym machines.'),
+                      ),
+                      Divider(
+                        height: 1,
+                        indent: 72,
+                        color: Plates.of(context).hairline,
+                      ),
+                      ListTile(
+                        leading: const Glyph(DorakGlyph.contrast),
+                        title: const Text('Open-source licenses'),
+                        subtitle: const Text('Fonts and packages Dorak uses'),
+                        onTap: () => showLicensePage(
+                          context: context,
+                          applicationName: 'Dorak',
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -95,6 +116,63 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Wipes the on-device turn history behind the profile's week chart.
+class _ClearHistory extends StatelessWidget {
+  const _ClearHistory();
+
+  Future<void> _confirm(BuildContext context) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Clear activity history?'),
+        content: const Text(
+          'Your finished turns and the last 7 days chart are removed from '
+          'this phone. Lines you are in now stay as they are.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Plates.of(context).red,
+              foregroundColor: Plates.of(context).onRed,
+              minimumSize: const Size(0, 48),
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Clear history'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !context.mounted) return;
+    activity.clear();
+    showNotice(context, 'Activity history cleared.');
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: activity,
+    builder: (context, _) {
+      final count = activity.turns.length;
+      return Card(
+        child: ListTile(
+          leading: const Glyph(DorakGlyph.clock),
+          title: const Text('Clear activity history'),
+          subtitle: Text(
+            count == 0
+                ? 'Nothing stored yet'
+                : '$count finished ${count == 1 ? 'turn' : 'turns'} on this phone',
+          ),
+          enabled: count > 0,
+          onTap: () => _confirm(context),
+        ),
+      );
+    },
+  );
 }
 
 /// Favourites from the live machine list, not a hard-coded catalog.

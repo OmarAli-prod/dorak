@@ -19,6 +19,7 @@ import '../ui/kit.dart';
 import 'format_wait.dart';
 
 Future<void> openMachine(BuildContext context, String machineId) {
+  settings.rememberMachine(machineId);
   return Navigator.of(context).push<void>(
     MaterialPageRoute(
       builder: (_) => MachineDetailScreen(machineId: machineId),
@@ -354,36 +355,44 @@ class MachineActions extends StatelessWidget {
 
     if (machine.occupant?.memberId == identity.memberId) {
       final next = machine.waiting.isEmpty ? null : machine.waiting.first;
-      return _wide(
-        FilledButton.icon(
-          icon: pending ? null : const Glyph(DorakGlyph.check, size: 22),
-          label: pending ? busy('Finishing…') : const Text("I'm done"),
-          onPressed: pending
-              ? null
-              : () => _run(
-                  context,
-                  provider,
-                  () async {
-                    final turn = machine.occupant!;
-                    final ok = await provider.done(
-                      identity.memberId,
-                      turn.turnId,
-                    );
-                    if (ok) {
-                      activity.record(
-                        machineId: machine.id,
-                        machineName: machine.name,
-                        start: turn.startedAt,
-                        end: DateTime.now(),
-                      );
-                    }
-                    return ok;
-                  },
-                  (_) => next == null
-                      ? 'Turn finished. The machine is free.'
-                      : 'Turn finished. ${next.displayName} is up.',
-                ),
-        ),
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _TurnClock(machine: machine),
+          const SizedBox(height: 10),
+          _wide(
+            FilledButton.icon(
+              icon: pending ? null : const Glyph(DorakGlyph.check, size: 22),
+              label: pending ? busy('Finishing…') : const Text("I'm done"),
+              onPressed: pending
+                  ? null
+                  : () => _run(
+                      context,
+                      provider,
+                      () async {
+                        final turn = machine.occupant!;
+                        final ok = await provider.done(
+                          identity.memberId,
+                          turn.turnId,
+                        );
+                        if (ok) {
+                          activity.record(
+                            machineId: machine.id,
+                            machineName: machine.name,
+                            start: turn.startedAt,
+                            end: DateTime.now(),
+                          );
+                        }
+                        return ok;
+                      },
+                      (_) => next == null
+                          ? 'Turn finished. The machine is free.'
+                          : 'Turn finished. ${next.displayName} is up.',
+                    ),
+            ),
+          ),
+        ],
       );
     }
     final position = machine.waiting.indexWhere(
@@ -453,6 +462,59 @@ class MachineActions extends StatelessWidget {
     onTap: null,
     child: SizedBox(width: double.infinity, child: button),
   );
+}
+
+/// How long is left of the member's own turn. Once the slot is used up and
+/// someone is waiting, it says so plainly: the fair-play nudge.
+class _TurnClock extends StatelessWidget {
+  const _TurnClock({required this.machine});
+  final Machine machine;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final p = Plates.of(context);
+    final turn = Duration(seconds: machine.turnDurationSeconds);
+    final used = LiveClock.of(context).difference(machine.occupant!.startedAt);
+    final left = turn - used;
+    final waiting = machine.waiting.length;
+    final over = left <= Duration.zero;
+    final slot = '${(turn.inSeconds + 59) ~/ 60} min';
+    final (text, color) = !over
+        ? (
+            '${(left.inSeconds + 59) ~/ 60} min left in your turn',
+            t.colorScheme.onSurfaceVariant,
+          )
+        : waiting == 0
+        ? (
+            "Your $slot is up. No one's waiting.",
+            t.colorScheme.onSurfaceVariant,
+          )
+        : ('Your $slot is up · $waiting waiting', p.redInk);
+    return Semantics(
+      liveRegion: over && waiting > 0,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Glyph(
+            over && waiting > 0 ? DorakGlyph.alert : DorakGlyph.clock,
+            size: 18,
+            color: color,
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              text,
+              style: t.textTheme.bodyMedium?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ReadFeedback extends StatelessWidget {

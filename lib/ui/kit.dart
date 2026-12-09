@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../models/machine.dart';
@@ -704,4 +705,101 @@ class _ClockScope extends InheritedWidget {
   final DateTime now;
   @override
   bool updateShouldNotify(_ClockScope old) => old.now != now;
+}
+
+/// A strip above every screen while [offline] holds true for more than a
+/// moment, so nobody walks over for a place in a line that has moved on.
+/// The short delay skips the cache-first snapshot at every app start.
+class OfflineBanner extends StatefulWidget {
+  const OfflineBanner({super.key, required this.offline, required this.child});
+  final ValueListenable<bool> offline;
+  final Widget child;
+
+  @override
+  State<OfflineBanner> createState() => _OfflineBannerState();
+}
+
+class _OfflineBannerState extends State<OfflineBanner> {
+  bool _show = false;
+  Timer? _wait;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.offline.addListener(_changed);
+    _changed();
+  }
+
+  void _changed() {
+    _wait?.cancel();
+    if (!widget.offline.value) {
+      if (_show) setState(() => _show = false);
+      return;
+    }
+    _wait = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _show = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _wait?.cancel();
+    widget.offline.removeListener(_changed);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final p = Plates.of(context);
+    return Column(
+      children: [
+        AnimatedSize(
+          duration: motion(context, 220),
+          curve: easeOut,
+          child: !_show
+              ? const SizedBox(width: double.infinity)
+              : Material(
+                  color: t.colorScheme.surfaceContainerHighest,
+                  child: SafeArea(
+                    bottom: false,
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
+                        child: Row(
+                          children: [
+                            Glyph(
+                              DorakGlyph.alert,
+                              size: 18,
+                              color: p.yellowInk,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                "Offline. Showing the last queue we saw; "
+                                "it updates when you're back.",
+                                style: t.textTheme.bodySmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+        ),
+        Expanded(
+          // The strip already sits below the status bar.
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: _show,
+            child: widget.child,
+          ),
+        ),
+      ],
+    );
+  }
 }
