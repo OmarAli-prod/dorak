@@ -44,6 +44,7 @@ dependencies:
   flutter_svg: ^2.5.1
   firebase_messaging: ^17.1.0
   app_links: ^7.2.2
+  # 23.x needs compileSdk 37 (set in android/app/build.gradle.kts).
   flutter_local_notifications: ^23.0.4
   quick_actions: ^1.1.1
 

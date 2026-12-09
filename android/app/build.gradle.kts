@@ -6,7 +6,10 @@ plugins {
 
 android {
     namespace = "com.dorak.dorak"
-    compileSdk = flutter.compileSdkVersion
+    // 37: flutter_local_notifications 23 and androidx.core 1.19 build
+    // against Android 17 APIs. Compile level only; targetSdk (runtime
+    // behaviour) stays on Flutter's default until tested on Android 17.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
