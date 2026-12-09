@@ -38,11 +38,9 @@ class SettingsScreen extends StatelessWidget {
                       SwitchListTile(
                         secondary: const Glyph(DorakGlyph.bell),
                         title: const Text('Turn alerts'),
-                        subtitle: const Text(
-                          'When it is your turn. Coming in a later update.',
-                        ),
-                        value: false,
-                        onChanged: null,
+                        subtitle: const Text('When a machine is yours'),
+                        value: settings.turnAlerts,
+                        onChanged: settings.setTurnAlerts,
                       ),
                       Divider(
                         height: 1,
@@ -52,11 +50,9 @@ class SettingsScreen extends StatelessWidget {
                       SwitchListTile(
                         secondary: const Glyph(DorakGlyph.plate),
                         title: const Text('Queue updates'),
-                        subtitle: const Text(
-                          'When you move up. Coming in a later update.',
-                        ),
-                        value: false,
-                        onChanged: null,
+                        subtitle: const Text('When you move up a line'),
+                        value: settings.queueUpdates,
+                        onChanged: settings.setQueueUpdates,
                       ),
                       Divider(
                         height: 1,
@@ -73,6 +69,15 @@ class SettingsScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+                  child: Text(
+                    'Alerts show while Dorak is open.',
+                    style: t.textTheme.bodySmall?.copyWith(
+                      color: t.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
                 section('Favourite machines'),
                 const _Favourites(),
                 section('About'),
@@ -80,9 +85,7 @@ class SettingsScreen extends StatelessWidget {
                   child: ListTile(
                     leading: Glyph(DorakGlyph.info),
                     title: Text('Dorak (دورك)'),
-                    subtitle: Text(
-                      'Version 1.0.0. Live queues for gym machines.',
-                    ),
+                    subtitle: Text('Live queues for gym machines.'),
                   ),
                 ),
               ],
@@ -145,10 +148,18 @@ enum _Look { system, light, dark, amoled }
 class _LookPicker extends StatelessWidget {
   const _LookPicker();
 
-  static const _swatch = {
-    _Look.light: (ground: Color(0xFFF2F3EE), card: Color(0xFFFAFAF7)),
-    _Look.dark: (ground: Color(0xFF121412), card: Color(0xFF232723)),
-    _Look.amoled: (ground: Color(0xFF000000), card: Color(0xFF151715)),
+  /// Ground and card colours read from the real themes, so the previews
+  /// can never drift from what the app paints.
+  static final _swatch = {
+    for (final (look, theme) in [
+      (_Look.light, buildTheme(Brightness.light)),
+      (_Look.dark, buildTheme(Brightness.dark)),
+      (_Look.amoled, buildTheme(Brightness.dark, amoled: true)),
+    ])
+      look: (
+        ground: theme.scaffoldBackgroundColor,
+        card: theme.cardTheme.color!,
+      ),
   };
 
   _Look get _current => switch (settings.themeMode) {

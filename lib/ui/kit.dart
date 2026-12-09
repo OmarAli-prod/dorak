@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../models/machine.dart';
@@ -629,6 +631,7 @@ void showNotice(
   String message, {
   bool error = false,
   SnackBarAction? action,
+  DorakGlyph? glyph,
 }) {
   final p = Plates.of(context);
   final t = Theme.of(context);
@@ -640,7 +643,7 @@ void showNotice(
         content: Row(
           children: [
             Glyph(
-              error ? DorakGlyph.alert : DorakGlyph.check,
+              glyph ?? (error ? DorakGlyph.alert : DorakGlyph.check),
               size: 20,
               color: error ? p.redInk : p.green,
             ),
@@ -652,4 +655,53 @@ void showNotice(
         ),
       ),
     );
+}
+
+/// Ticks every 15 seconds so wait countdowns stay current. Widgets that
+/// read [LiveClock.of] rebuild on each tick; nothing else does.
+class LiveClock extends StatefulWidget {
+  const LiveClock({super.key, required this.child});
+  final Widget child;
+
+  /// Time source; tests pin it to a fixed instant.
+  @visibleForTesting
+  static DateTime Function() source = DateTime.now;
+
+  static DateTime of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_ClockScope>()?.now ??
+      source();
+
+  @override
+  State<LiveClock> createState() => _LiveClockState();
+}
+
+class _LiveClockState extends State<LiveClock> {
+  late DateTime _now = LiveClock.source();
+  late final Timer _timer = Timer.periodic(
+    const Duration(seconds: 15),
+    (_) => setState(() => _now = LiveClock.source()),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _timer;
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _ClockScope(now: _now, child: widget.child);
+}
+
+class _ClockScope extends InheritedWidget {
+  const _ClockScope({required this.now, required super.child});
+  final DateTime now;
+  @override
+  bool updateShouldNotify(_ClockScope old) => old.now != now;
 }

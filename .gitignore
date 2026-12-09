@@ -59,3 +59,6 @@ firebase.local.json
 # Flutter's default placeholder web icons; web/ only hosts the UI demo
 /web/favicon.png
 /web/icons/
+
+# Cloud Functions dependencies
+/functions/node_modules/

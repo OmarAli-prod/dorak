@@ -348,3 +348,56 @@ layout. The Android integration test passed against `dorak-7290d` on
 Join and Done from the detail screen persisted in Firestore. The test left a
 unique `UI0102-*` machine document because the development rule denies deletes.
 No Firebase Console change was needed for this verification.
+
+## Wait countdown and push alerts
+
+### Wait countdown
+
+Wait estimates count the current turn down from `occupant.startedAt`. The
+queue transaction stamps that field with Firestore server time whenever a new
+turn starts (`FirestoreMachineTransactionStore`), so a phone with a wrong
+clock cannot skew anyone else's estimate. Each reader still compares against
+its own clock: the elapsed time is clamped to the turn length, and a turn
+running over its slot counts as one more minute, so a busy machine never shows
+"No wait". Screens refresh the countdown every 15 seconds (`LiveClock`).
+
+### Push alerts
+
+While Dorak is open, `TurnWatcher` shows "It's your turn" and "You're next"
+notices in the app. When the app is closed, the `queueAlerts` Cloud Function
+(`functions/index.js`) sends the same alerts to the phone:
+
+1. The app saves this install's FCM token at `pushTokens/{auth uid}` with the
+   member ID and the Turn alerts / Queue updates switches. It asks for the
+   Android 13+ notification permission the first time the member joins a line.
+2. On every `machines/{id}` update, the function compares the queue before and
+   after and notifies each member who moved up or whose turn started. Their own
+   joins, leaves and finishes stay silent. Tokens FCM reports as gone are
+   deleted.
+
+The function is not deployed yet. Steps for a project owner:
+
+1. Switch the Firebase project to the **Blaze** plan. Cloud Functions require
+   it; this function's traffic stays well inside the free monthly quota.
+2. Merge `firestore.push.rules.example` into the deployed Firestore rules and
+   publish them. Without that rule, token saves fail and the app silently
+   falls back to in-app alerts only.
+3. Deploy:
+
+   ```bash
+   npm install -g firebase-tools
+   firebase login
+   cd functions && npm install && npm test && cd ..
+   firebase deploy --only functions
+   ```
+
+   The function deploys to `us-central1`. If the Firestore database is in a
+   different region, set `region` in the `onDocumentUpdated` options to match.
+
+4. Test on a real phone: join a line, close the app, then have a second device
+   tap "I'm done" on the machine ahead of you.
+
+Known limit: member IDs are visible in machine documents, so an install could
+register its token under someone else's member ID and receive their queue
+alerts. That only reveals queue positions anyone can already read. Binding
+member IDs to accounts removes it once real sign-in exists.

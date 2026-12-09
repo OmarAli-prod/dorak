@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../domain/machine_code.dart';
 import '../domain/wait_estimator.dart';
 import '../providers/machine_detail_provider.dart';
+import '../providers/machine_list_provider.dart';
 import '../providers/qr_provider.dart';
 import '../providers/read_status.dart';
 import '../settings.dart';
@@ -143,7 +144,7 @@ class _ScanScreenState extends State<ScanScreen> {
     };
 
     return ColoredBox(
-      color: const Color(0xFF0B0C0B),
+      color: cameraGround,
       child: LayoutBuilder(
         builder: (context, box) {
           final side = (box.biggest.shortestSide * 0.66).clamp(180.0, 320.0);
@@ -520,7 +521,12 @@ class _CodeSheetState extends State<_CodeSheet> {
               style: archivo(20, FontWeight.w700, width: 90, tabular: true),
               decoration: InputDecoration(
                 labelText: 'Machine code',
-                hintText: 'DRK-05',
+                // An example from this gym's own catalog, when it has loaded.
+                hintText: context
+                    .read<MachineListProvider?>()
+                    ?.machines
+                    .firstOrNull
+                    ?.id,
                 errorText: qr.errorMessage,
                 errorMaxLines: 3,
                 prefixIcon: const Padding(
@@ -641,7 +647,13 @@ class MachinePreviewSheet extends StatelessWidget {
               const SizedBox(height: 18),
               Text('Estimated wait', style: muted),
               const SizedBox(height: 4),
-              WaitStamp(seconds: estimateWaitSeconds(machine), size: 44),
+              WaitStamp(
+                seconds: estimateWaitSeconds(
+                  machine,
+                  now: LiveClock.of(context),
+                ),
+                size: 44,
+              ),
               const SizedBox(height: 14),
               PlateSleeve(machine: machine, large: true, maxPlates: 7),
               const SizedBox(height: 20),

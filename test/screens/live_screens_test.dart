@@ -63,6 +63,7 @@ void main() {
   );
 
   setUp(() {
+    LiveClock.source = () => now; // turns in the fixtures start at `now`
     machines = MemoryMachineRepository();
     queues = MemoryQueueRepository(machines);
     member = MemberProvider(

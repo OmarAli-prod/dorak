@@ -61,7 +61,7 @@ class _QrCameraViewState extends State<QrCameraView> {
         },
         onDetectError: (error, _) => widget.onError(error),
         placeholderBuilder: (_) => const ColoredBox(
-          color: Color(0xFF0B0C0B),
+          color: cameraGround,
           child: Center(
             child: SizedBox.square(
               dimension: 28,
@@ -73,7 +73,7 @@ class _QrCameraViewState extends State<QrCameraView> {
           ),
         ),
         errorBuilder: (context, error) => ColoredBox(
-          color: const Color(0xFF0B0C0B),
+          color: cameraGround,
           child: Center(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 40),

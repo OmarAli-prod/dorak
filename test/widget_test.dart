@@ -1,4 +1,3 @@
-import 'package:dorak/data/mock_data.dart' as mock;
 import 'package:dorak/main.dart';
 import 'package:dorak/models/machine.dart';
 import 'package:dorak/providers/machine_list_provider.dart';
@@ -13,23 +12,6 @@ import 'package:provider/provider.dart';
 import 'support/live_fakes.dart';
 
 void main() {
-  test('queue: join, wait estimate, done promotes next', () {
-    final machine = mock.machineById('drk-01')!;
-    final before = machine.queue.length;
-    machine.join(mock.kMe);
-    expect(machine.queue.last, mock.kMe);
-    expect(
-      machine.waitFor(before),
-      machine.currentRemaining + before * machine.turnMinutes,
-    );
-    machine.leave(mock.kMe);
-    expect(machine.queue.length, before);
-    final next = machine.queue.first;
-    machine.done();
-    expect(machine.currentUser, next);
-    expect(machine.currentRemaining, machine.turnMinutes);
-  });
-
   testWidgets('dashboard renders live machine and opens its detail', (
     tester,
   ) async {

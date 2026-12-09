@@ -58,9 +58,18 @@ final class FirestoreMachineTransactionStore
           QueueRepositoryFailure.machineNotFound,
         );
       }
-      final next = change(decodeFirestoreMachine(snapshot));
+      final current = decodeFirestoreMachine(snapshot);
+      final next = change(current);
+      final occupant = next.occupant?.toMap();
+      // A new turn is stamped with server time, so wait countdowns never
+      // depend on the clock of the phone that started it.
+      if (occupant != null &&
+          next.occupant!.turnId != current.occupant?.turnId) {
+        occupant['startedAt'] = FieldValue.serverTimestamp();
+      }
       transaction.update(document, {
         ...next.toMap(),
+        'occupant': occupant,
         'updatedAt': FieldValue.serverTimestamp(),
       });
     });

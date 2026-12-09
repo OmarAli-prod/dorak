@@ -56,6 +56,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     setState(() => _query = '');
   }
 
+  /// Example search drawn from this gym's own machines.
+  static String _searchHint(List<Machine> all) {
+    final m = all.isEmpty ? null : all.first;
+    return m == null
+        ? 'Search by machine name or code.'
+        : 'Try a name like ${m.name.split(' ').first} or a code like ${m.id}.';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Consumer<MachineListProvider>(
@@ -163,8 +171,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ? FeedbackView(
                             glyph: DorakGlyph.magnifier,
                             title: 'No machine matches "${_query.trim()}"',
-                            message:
-                                'Try a name like Bench or a code like DRK-05.',
+                            message: _searchHint(all),
                             action: TextButton(
                               onPressed: () {
                                 _clearSearch();
@@ -269,7 +276,7 @@ class _Header extends StatelessWidget {
   final ValueChanged<MachineStatus> onSelect;
 
   /// One live line: how many are free, or the shortest wait when none are.
-  String _summary() {
+  String _summary(BuildContext context) {
     if (!showCounts || machines.isEmpty) {
       return 'Know the wait before you walk over.';
     }
@@ -280,7 +287,7 @@ class _Header extends StatelessWidget {
           : '$free machines free right now';
     }
     final shortest = machines
-        .map(estimateWaitSeconds)
+        .map((m) => estimateWaitSeconds(m, now: LiveClock.of(context)))
         .reduce((a, b) => a < b ? a : b);
     return 'All in use. Shortest wait ${WaitStamp.label(shortest)}.';
   }
@@ -304,8 +311,8 @@ class _Header extends StatelessWidget {
                   AnimatedSwitcher(
                     duration: motion(context, 200),
                     child: Text(
-                      _summary(),
-                      key: ValueKey(_summary()),
+                      _summary(context),
+                      key: ValueKey(_summary(context)),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
@@ -514,7 +521,10 @@ class MachineCard extends StatelessWidget {
                   children: [
                     Expanded(
                       child: WaitStamp(
-                        seconds: estimateWaitSeconds(machine),
+                        seconds: estimateWaitSeconds(
+                          machine,
+                          now: LiveClock.of(context),
+                        ),
                         size: 28,
                       ),
                     ),

@@ -1,12 +1,20 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
+import 'models/machine.dart';
 import 'providers/app_providers.dart';
+import 'providers/machine_list_provider.dart';
+import 'providers/member_provider.dart';
+import 'providers/read_status.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/scan_screen.dart';
 import 'screens/settings_screen.dart';
 import 'services/firebase_bootstrap.dart';
+import 'services/member_identity_service.dart';
+import 'services/push_service.dart';
 import 'settings.dart';
 import 'theme.dart';
 import 'ui/glyphs.dart';
@@ -14,6 +22,8 @@ import 'ui/kit.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Saved theme first, so the app never flashes the wrong one.
+  await settings.attach(SharedPreferencesMemberIdentityStore());
   runApp(const DorakBoot());
 }
 
@@ -23,6 +33,7 @@ Future<void> _connect() async {
   if (FirebaseAuth.instance.currentUser == null) {
     await FirebaseAuth.instance.signInAnonymously();
   }
+  push ??= PushService();
 }
 
 /// Connects to Firebase with a visible loading and retryable failure state.
@@ -73,6 +84,7 @@ Widget _themed(Widget home, {GlobalKey<NavigatorState>? navigatorKey}) =>
         theme: buildTheme(Brightness.light),
         darkTheme: buildTheme(Brightness.dark, amoled: settings.amoled),
         themeMode: settings.themeMode,
+        builder: (context, child) => LiveClock(child: child!),
         home: home,
       ),
     );
@@ -134,44 +146,132 @@ class _HomeShellState extends State<HomeShell> {
     );
 
     if (MediaQuery.sizeOf(context).width >= 700) {
-      return Scaffold(
-        body: Row(
-          children: [
-            NavigationRail(
-              selectedIndex: _index,
-              onDestinationSelected: _select,
-              labelType: NavigationRailLabelType.all,
-              groupAlignment: -0.85,
-              leading: const Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
-                child: Logo(),
+      return TurnWatcher(
+        child: Scaffold(
+          body: Row(
+            children: [
+              NavigationRail(
+                selectedIndex: _index,
+                onDestinationSelected: _select,
+                labelType: NavigationRailLabelType.all,
+                groupAlignment: -0.85,
+                leading: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Logo(),
+                ),
+                destinations: [
+                  for (final d in _destinations)
+                    NavigationRailDestination(
+                      icon: Glyph(d.glyph),
+                      label: Text(d.label),
+                    ),
+                ],
               ),
-              destinations: [
-                for (final d in _destinations)
-                  NavigationRailDestination(
-                    icon: Glyph(d.glyph),
-                    label: Text(d.label),
-                  ),
-              ],
-            ),
-            Expanded(child: body),
-          ],
+              Expanded(child: body),
+            ],
+          ),
         ),
       );
     }
 
-    return Scaffold(
-      body: body,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: _select,
-        destinations: [
-          for (final d in _destinations)
-            NavigationDestination(icon: Glyph(d.glyph), label: d.label),
-        ],
+    return TurnWatcher(
+      child: Scaffold(
+        body: body,
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _index,
+          onDestinationSelected: _select,
+          destinations: [
+            for (final d in _destinations)
+              NavigationDestination(icon: Glyph(d.glyph), label: d.label),
+          ],
+        ),
       ),
     );
   }
+}
+
+/// Where [memberId] stands on each machine: 0 on it, n when n-th in line.
+Map<String, int> standings(List<Machine> machines, String memberId) => {
+  for (final m in machines)
+    if (m.occupant?.memberId == memberId)
+      m.id: 0
+    else if (m.waiting.indexWhere((e) => e.memberId == memberId) case final i
+        when i >= 0)
+      m.id: i + 1,
+};
+
+/// In-app alerts while Dorak is open: the member's turn starts, or they
+/// move up a line. Their own joins, leaves and finishes stay silent.
+class TurnWatcher extends StatefulWidget {
+  const TurnWatcher({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<TurnWatcher> createState() => _TurnWatcherState();
+}
+
+class _TurnWatcherState extends State<TurnWatcher> {
+  MachineListProvider? _list;
+  String? _me;
+  Map<String, int>? _last;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final list = context.read<MachineListProvider>();
+    if (!identical(list, _list)) {
+      _list?.removeListener(_check);
+      _list = list..addListener(_check);
+      _last = null;
+    }
+    final me = context.watch<MemberProvider>().identity?.memberId;
+    if (me != _me) {
+      _me = me;
+      _last = null;
+      if (me != null) push?.register(me);
+    }
+    _check(announce: false);
+  }
+
+  void _check({bool announce = true}) {
+    final list = _list, me = _me;
+    if (list == null || me == null) return;
+    if (list.status == ReadStatus.loading || list.status == ReadStatus.error) {
+      return;
+    }
+    final now = standings(list.machines, me);
+    final before = _last;
+    _last = now;
+    if (before == null || !announce || !mounted) return;
+    for (final m in list.machines) {
+      final was = before[m.id], at = now[m.id];
+      if (was == null || at == null || at >= was) continue;
+      if (at == 0 && settings.turnAlerts) {
+        if (settings.vibrate) HapticFeedback.vibrate();
+        showNotice(
+          context,
+          "It's your turn on ${m.name}",
+          glyph: DorakGlyph.bell,
+        );
+      } else if (at > 0 && settings.queueUpdates) {
+        if (settings.vibrate) HapticFeedback.lightImpact();
+        showNotice(
+          context,
+          at == 1 ? "You're next on ${m.name}" : "You're #$at on ${m.name}",
+          glyph: DorakGlyph.plate,
+        );
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _list?.removeListener(_check);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Wordmark plate: a green disc with the stamped D.

@@ -7,6 +7,9 @@ import 'ui/glyphs.dart';
 /// Brand anchor. Green means "free" and "you can act here"; nothing else.
 const brandGreen = Color(0xFF7CB701);
 
+/// Behind the camera feed in every theme: the viewfinder is always dark.
+const cameraGround = Color(0xFF0B0C0B);
+
 /// Competition-plate palette. Fills are flat; each has its own ink for text
 /// and a readable on-color for content placed on top of the fill.
 @immutable

@@ -157,7 +157,9 @@ void main() {
     await tester.tap(find.text('Open machine'));
     await tester.pump();
     expect(
-      find.text('Machine codes look like DRK-05, with no spaces.'),
+      find.text(
+        "Machine codes can't contain spaces or slashes. Copy it exactly as printed.",
+      ),
       findsOneWidget,
     );
     await tester.enterText(find.byType(TextFormField), ' drk-01 ');

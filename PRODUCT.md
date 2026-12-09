@@ -40,7 +40,7 @@ The queue lives on the machine: a physical QR sticker on each machine resolves t
 
 ## Evidence on Hand
 
-- Seed machine data in `lib/data/machine_seeds.dart`; mock data in `lib/data/mock_data.dart`.
+- Seed machine data in `lib/data/machine_seeds.dart` (dev seeding only; the app reads the catalog from Firestore).
 - No real gym photography, logos of partner gyms, user counts, or testimonials exist. Do not invent them.
 
 ## Product Principles

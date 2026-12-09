@@ -10,6 +10,7 @@ import '../providers/read_status.dart';
 import '../repositories/machine_repository.dart';
 import '../repositories/queue_repository.dart';
 import '../services/member_identity_service.dart';
+import '../services/push_service.dart';
 import '../settings.dart';
 import '../theme.dart';
 import '../ui/glyphs.dart';
@@ -168,7 +169,7 @@ class _FavouriteButton extends StatelessWidget {
           ),
         ),
         onPressed: () {
-          HapticFeedback.selectionClick();
+          if (settings.vibrate) HapticFeedback.selectionClick();
           settings.toggleFavourite(id);
         },
       );
@@ -233,6 +234,11 @@ class MachineActions extends StatelessWidget {
       () => detail.join(me),
       (m) => _joined(m, me.memberId),
     );
+    // Waiting is when a closed-app alert matters: ask for notifications now.
+    final waiting = detail.machine?.waiting ?? const [];
+    if (waiting.any((e) => e.memberId == me.memberId)) {
+      await push?.askPermission();
+    }
   }
 
   Future<void> _leave(
@@ -383,7 +389,7 @@ class MachineActions extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              'You are #${position + 1} · ${formatEstimatedWait(estimateWaitSeconds(machine, memberId: identity.memberId))}',
+              'You are #${position + 1} · ${formatEstimatedWait(estimateWaitSeconds(machine, memberId: identity.memberId, now: LiveClock.of(context)))}',
               style: t.textTheme.titleMedium,
             ),
           ),
@@ -423,7 +429,7 @@ class MachineActions extends StatelessWidget {
                     ? 'Set name to join'
                     : free
                     ? 'Start now'
-                    : 'Join queue · ${formatEstimatedWait(estimateWaitSeconds(machine))}',
+                    : 'Join queue · ${formatEstimatedWait(estimateWaitSeconds(machine, now: LiveClock.of(context)))}',
               ),
         onPressed: pending ? null : () => _join(context, provider, member),
       ),
@@ -550,6 +556,7 @@ class _NowPanel extends StatelessWidget {
                         seconds: estimateWaitSeconds(
                           machine,
                           memberId: waiting ? memberId : null,
+                          now: LiveClock.of(context),
                         ),
                         size: 52,
                         color: waiting ? Plates.of(context).blueInk : null,
@@ -679,7 +686,11 @@ class _QueueList extends StatelessWidget {
                 ),
                 trailing: Text(
                   formatEstimatedWait(
-                    estimateWaitSeconds(machine, memberId: e.memberId),
+                    estimateWaitSeconds(
+                      machine,
+                      memberId: e.memberId,
+                      now: LiveClock.of(context),
+                    ),
                   ),
                   style: archivo(15, FontWeight.w700, tabular: true),
                 ),

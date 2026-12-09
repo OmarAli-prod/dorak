@@ -80,4 +80,31 @@ void main() {
       throwsFormatException,
     );
   });
+
+  test('counts the current turn down from when it started', () {
+    final queued = machine(waiting: [entry('b'), entry('c')]);
+    final at = now.add(const Duration(minutes: 2));
+    expect(estimateWaitSeconds(queued, memberId: 'b', now: at), 180);
+    expect(estimateWaitSeconds(queued, memberId: 'c', now: at), 480);
+    expect(estimateWaitSeconds(queued, now: at), 780);
+  });
+
+  test(
+    'an overrunning turn still reads as busy, and clock skew is clamped',
+    () {
+      final busy = machine();
+      expect(
+        estimateWaitSeconds(busy, now: now.add(const Duration(hours: 3))),
+        60,
+      );
+      // A reader whose clock runs behind the server sees the full turn.
+      expect(
+        estimateWaitSeconds(
+          busy,
+          now: now.subtract(const Duration(minutes: 9)),
+        ),
+        300,
+      );
+    },
+  );
 }

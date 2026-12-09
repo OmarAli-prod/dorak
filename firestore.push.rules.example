@@ -1,0 +1,24 @@
+// Review and merge into the deployed rules (keep the existing machines rule).
+// Each signed-in install may write only its own push token document.
+// The queueAlerts Cloud Function reads these with the Admin SDK, which
+// bypasses rules, so no client ever needs to read them.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /pushTokens/{uid} {
+      allow read: if false;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(
+             ['memberId', 'token', 'turnAlerts', 'queueUpdates', 'updatedAt'])
+        && request.resource.data.memberId is string
+        && request.resource.data.memberId.size() > 0
+        && request.resource.data.token is string
+        && request.resource.data.token.size() > 0
+        && request.resource.data.turnAlerts is bool
+        && request.resource.data.queueUpdates is bool
+        && request.resource.data.updatedAt == request.time;
+    }
+  }
+}

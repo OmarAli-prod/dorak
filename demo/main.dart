@@ -206,6 +206,7 @@ Future<void> main() async {
     _ => ThemeMode.system,
   };
   settings.amoled = q['theme'] == 'amoled';
+  settings.favourites.addAll(['DRK-01', 'DRK-05']);
   // Capture aid: slow=N stretches every animation N times and spaces the
   // simulated gym events so mid-motion frames can be screenshotted.
   final slow = double.tryParse(q['slow'] ?? '') ?? 1;

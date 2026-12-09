@@ -19,14 +19,14 @@ final class QrProvider extends ChangeNotifier {
   Future<String?> resolvePayload(String payload) => _resolve(
     () => parseMachineQrPayload(payload),
     QrError.notDorak,
-    "This QR code isn't a Dorak machine sticker. Look for the sticker with a "
-    'code like DRK-05 under it.',
+    "This QR code isn't a Dorak machine sticker. Look for the Dorak sticker "
+    'with a machine code printed under it.',
   );
 
   Future<String?> resolveCode(String rawCode) => _resolve(
     () => validateMachineCode(rawCode.trim().toUpperCase()),
     QrError.invalidCode,
-    'Machine codes look like DRK-05, with no spaces.',
+    "Machine codes can't contain spaces or slashes. Copy it exactly as printed.",
   );
 
   Future<String?> _resolve(
