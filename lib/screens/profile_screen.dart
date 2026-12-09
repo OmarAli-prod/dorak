@@ -340,8 +340,9 @@ class MemberPlate extends StatelessWidget {
           alignment: Alignment.center,
           children: [
             Container(
-              width: size * 0.78,
-              height: size * 0.78,
+              // Large plates leave a wider rim for the "YOU" stamp.
+              width: size * (small ? 0.78 : 0.72),
+              height: size * (small ? 0.78 : 0.72),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
@@ -352,11 +353,11 @@ class MemberPlate extends StatelessWidget {
             ),
             if (!small)
               Positioned(
-                bottom: size * 0.025,
+                bottom: size * 0.04,
                 child: Text(
                   'YOU',
                   style: stamp(
-                    size * 0.095,
+                    size * 0.08,
                     color: p.onBlue.withValues(alpha: 0.85),
                   ).copyWith(letterSpacing: size * 0.012),
                 ),
@@ -420,7 +421,6 @@ class _IdChip extends StatelessWidget {
           },
           child: Container(
             constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.symmetric(horizontal: 4),
             alignment: Alignment.centerLeft,
             child: Container(
               padding: const EdgeInsets.fromLTRB(10, 5, 12, 5),
@@ -620,8 +620,6 @@ class _QueuePreview extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 12),
-          Text('#2', style: stamp(22, color: p.blueInk)),
         ],
       ),
     );
