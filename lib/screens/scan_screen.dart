@@ -130,13 +130,6 @@ class _ScanScreenState extends State<ScanScreen> {
   @override
   Widget build(BuildContext context) {
     final qr = context.watch<QrProvider>();
-    final scannerBuilder =
-        widget.scannerBuilder ??
-        (
-          BuildContext context,
-          ValueChanged<String> onCode,
-          ValueChanged<Object> onError,
-        ) => QrCameraView(onCode: onCode, onError: onError);
     final p = Plates.of(context);
     final frameColor = switch (_phase) {
       _Phase.failed => p.red,
@@ -158,7 +151,17 @@ class _ScanScreenState extends State<ScanScreen> {
           return Stack(
             children: [
               Positioned.fill(
-                child: scannerBuilder(context, _scan, _scannerError),
+                child:
+                    widget.scannerBuilder?.call(
+                      context,
+                      _scan,
+                      _scannerError,
+                    ) ??
+                    QrCameraView(
+                      onCode: _scan,
+                      onError: _scannerError,
+                      scanWindow: frame,
+                    ),
               ),
               Positioned.fill(
                 child: IgnorePointer(

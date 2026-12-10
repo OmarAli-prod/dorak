@@ -22,10 +22,18 @@ String scannerErrorMessage(Object error) {
 /// Camera adapter. It stays mounted for the whole scan session; the parent
 /// decides which detections to act on, so a lookup never restarts the camera.
 class QrCameraView extends StatefulWidget {
-  const QrCameraView({super.key, required this.onCode, required this.onError});
+  const QrCameraView({
+    super.key,
+    required this.onCode,
+    required this.onError,
+    this.scanWindow,
+  });
 
   final ValueChanged<String> onCode;
   final ValueChanged<Object> onError;
+
+  /// Only codes inside this rect (in this widget's coordinates) are read.
+  final Rect? scanWindow;
 
   @override
   State<QrCameraView> createState() => _QrCameraViewState();
@@ -50,6 +58,7 @@ class _QrCameraViewState extends State<QrCameraView> {
     children: [
       MobileScanner(
         controller: _controller,
+        scanWindow: widget.scanWindow,
         onDetect: (capture) {
           for (final barcode in capture.barcodes) {
             final value = barcode.rawValue;
